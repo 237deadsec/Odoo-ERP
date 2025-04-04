@@ -75,6 +75,19 @@ export class PropertiesField extends Component {
                 if (this.props.readonly || this.state.isInEditMode) {
                     return;
                 }
+                if (!this.definitionRecordId) {
+                    this.notification.add(
+                        _t(
+                            "Oops! A %(parentFieldLabel)s is needed to add property fields.",
+                            {
+                                parentFieldLabel:
+                                    this.props.record.fields[this.definitionRecordField].string,
+                            }
+                        ),
+                        { type: "warning" }
+                    );
+                    return;
+                }
                 let canChangeDefinition = this.state.canChangeDefinition;
                 if (!canChangeDefinition) {
                     canChangeDefinition = await this.checkDefinitionWriteAccess();
