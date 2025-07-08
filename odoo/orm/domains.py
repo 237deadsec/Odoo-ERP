@@ -1925,7 +1925,35 @@ def _optimize_m2o_bypass_comodel_id_lookup(condition, model):
         if operator == 'not any!':
             domain = ~domain
         return domain
+    return condition
 
+
+@field_type_optimization(['one2many', 'many2many'], level=OptimizationLevel.FULL)
+def _optimize_x2m_in_operator(condition, model):
+    """For x2m fields, we always will generate a query so we can express it as
+    the "any" operator directly.
+    """
+    if condition.operator in ('in', 'not in'):
+        field_expr = condition.field_expr
+        operator = 'any!' if condition.operator == 'in' else 'not any!'
+        value = condition.value
+        if False in value:
+            #  in (False) => not any (Domain.TRUE)
+            #  not in (False) => any (Domain.TRUE)
+            neg_operator = _INVERSE_OPERATOR[operator]
+            domain_false = DomainCondition(field_expr, neg_operator, Domain.TRUE)
+            if len(value) == 1:
+                return domain_false
+            #  [not] in (False, 1) => split conditions
+            #  We want relations that have a record with given ids or that don't
+            #  have any records.
+            domain_rest = DomainCondition(field_expr, condition.operator, value - {False})
+            if operator == 'any!':
+                return domain_false | domain_rest
+            else:
+                return domain_false & domain_rest
+        comodel = model.env[condition._field(model).comodel_name]
+        return DomainCondition(field_expr, operator, comodel.browse(value)._as_query(ordered=False))
     return condition
 
 
