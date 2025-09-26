@@ -2,6 +2,7 @@
 # Part of Odoo. See LICENSE file for full copyright and licensing details.
 import datetime
 from odoo import api, fields, models, SUPERUSER_ID, _
+from odoo.tools import format_date
 
 
 class StockLot(models.Model):
@@ -24,7 +25,8 @@ class StockLot(models.Model):
     @api.depends('use_expiration_date', 'expiration_date', 'alert_date')
     @api.depends_context('formatted_display_name')
     def _compute_display_name(self):
-        lots_to_process_ids = []
+        lots_to_process = self.env['stock.lot']
+        show_removal_date_in_lot = self.env.context.get('use_create_lots') or self.env.context.get('use_existing_lots')
         for lot in self:
             if lot.env.context.get('formatted_display_name') and lot.use_expiration_date and lot.expiration_date:
                 name = f"{lot.name}"
@@ -32,11 +34,16 @@ class StockLot(models.Model):
                     name += self.env._("\t--Expired--")
                 elif lot.alert_date and fields.Datetime.now() >= lot.alert_date:
                     name += self.env._("\t--Expire on %(date)s--", date=fields.Datetime.to_string(lot.expiration_date))
+                elif show_removal_date_in_lot and lot.removal_date:
+                    name += self.env._("\t--%(date)s--", date=format_date(self.env, lot.removal_date, date_format='MMM d, yyyy'))
                 lot.display_name = name
             else:
-                lots_to_process_ids.append(lot.id)
-        if lots_to_process_ids:
-            super(StockLot, self.env['stock.lot'].browse(lots_to_process_ids))._compute_display_name()
+                lots_to_process |= lot
+        if lots_to_process:
+            super(StockLot, lots_to_process)._compute_display_name()
+            for lot in lots_to_process:
+                if show_removal_date_in_lot and lot.use_expiration_date and lot.removal_date:
+                    lot.display_name = lot.display_name + " - " + format_date(self.env, lot.removal_date, date_format='MMM d, yyyy')
 
     @api.depends('expiration_date')
     def _compute_product_expiry_alert(self):
