@@ -31,7 +31,14 @@ import { closestElement } from "@html_editor/utils/dom_traversal";
  * @typedef {((editableEls: HTMLElement[]) => void)[]} on_nodes_marked_translatable_handlers
  */
 
-const TRANSLATED_ATTRS = ["placeholder", "title", "alt", "value", "data-oe-translate-src"];
+const TRANSLATED_ATTRS = [
+    "placeholder",
+    "title",
+    "alt",
+    "value",
+    "data-oe-translate-src",
+    "data-oe-translate-data-oe-expression",
+];
 const TRANSLATION_ATTRIBUTES_SELECTOR = TRANSLATED_ATTRS.map(
     (att) => `[${att}*="data-oe-translation-source-sha="]`
 ).join(", ");
@@ -217,7 +224,7 @@ export class TranslationPlugin extends Plugin {
         const translationRegex =
             /<span [^>]*data-oe-translation-source-sha="([^"]+)"[^>]*>(.*)<\/span>/;
         const isEmpty = (el) => !el.hasChildNodes() || el.innerHTML.trim() === "";
-        const matchTag = (el) => el.matches("input, select, textarea, img");
+        const matchTag = (el) => el.matches("input, select, textarea, img, div");
         for (const translatedAttr of TRANSLATED_ATTRS) {
             const filteredEditableEls = editableEls.filter(
                 (editableEl) =>
@@ -231,7 +238,7 @@ export class TranslationPlugin extends Plugin {
                 const translation = decodeURI(filteredEditableEl.getAttribute(translatedAttr));
                 this.setupTranslationMap(filteredEditableEl, translation, translatedAttr);
                 const match = translation.match(translationRegex);
-                if (translatedAttr === "data-oe-translate-src") {
+                if (translatedAttr.startsWith("data-oe-translate-")) {
                     filteredEditableEl.removeAttribute(translatedAttr);
                     const translationInfo = this.elToTranslationInfoMap.get(filteredEditableEl);
                     const originalAttr = translatedAttr.split("data-oe-translate-")[1];
