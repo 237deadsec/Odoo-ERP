@@ -14,11 +14,11 @@ class ProductProduct(models.Model):
     variant_ribbon_id = fields.Many2one(string="Variant Ribbon", comodel_name="product.ribbon")
     website_id = fields.Many2one(related="product_tmpl_id.website_id", readonly=False)
 
-    product_variant_image_ids = fields.One2many(
-        string="Extra Variant Images",
-        comodel_name="product.image",
-        inverse_name="product_variant_id",
+    product_template_image_ids = fields.One2many(
+        related='product_tmpl_id.product_template_image_ids',
+        readonly=False,
     )
+    is_main_image_manually_set = fields.Boolean(default=False)
 
     base_unit_count = fields.Float(
         string="Base Unit Count",
@@ -111,16 +111,20 @@ class ProductProduct(models.Model):
         """Return a list of records implementing `image.mixin` to
         display on the carousel on the website for this variant.
 
-        This returns a list and not a recordset because the records might be
-        from different models (template, variant and image).
+        Variant and template extra images are combined into a single list
+        and ordered by their sequence, so the end user experiences a single
+        unified carousel regardless of image source.
 
-        It contains in this order: the main image of the variant (which will fall back on the main
-        image of the template, if unset), the Variant Extra Images, and the Template Extra Images.
+        If no extra images exist, the main image of the variant is returned
+        (which will fall back on the main image of the template, if unset).
         """
         self.ensure_one()
-        variant_images = list(self.product_variant_image_ids)
-        template_images = list(self.product_tmpl_id.product_template_image_ids)
-        return [self] + variant_images + template_images
+        variant_images = (
+            img
+            for img in self._get_extra_images()
+            if img.image_1920.content != self.image_1920.content
+        )
+        return [self] + list(variant_images)
 
     def _get_combination_info_variant(self, **kwargs):
         """Return the variant info based on its combination.
@@ -218,9 +222,15 @@ class ProductProduct(models.Model):
         self.ensure_one()
         return [
             self.env["website"].image_url(extra_image, "image_1920")
-            for extra_image in self.product_variant_image_ids + self.product_template_image_ids
+            for extra_image in self._get_extra_images()
             if extra_image.image_128  # only images, no video urls
         ]
+
+    def _get_extra_images(self):
+        self.ensure_one()
+        return self.product_template_image_ids.filtered(
+            lambda img: self in img.product_variant_ids
+        ).sorted(key=lambda img: (not bool(img.attribute_value_ids), img.sequence))
 
     def write(self, vals):
         if "active" in vals and not vals["active"]:
@@ -283,3 +293,7 @@ class ProductProduct(models.Model):
         """
         self.ensure_one()
         return self.env["website"].image_url(self, "image_1024")
+
+    def _set_image_1920(self):
+        super()._set_image_1920()
+        self.is_main_image_manually_set = True
