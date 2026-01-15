@@ -411,9 +411,12 @@ class SaleOrder(models.Model):
         string="Tags",
     )
 
-    # Remaining non stored computed fields (hide/make fields readonly, ...)
-    amount_undiscounted = fields.Float(
-        string="Amount Before Discount", compute="_compute_amount_undiscounted", digits=0
+    # Remaining non-stored computed fields (hide/make fields readonly, ...)
+    advantage_tax_excl = fields.Monetary(
+        string="Advantage (tax excluded)", compute="_compute_advantages"
+    )
+    advantage_tax_incl = fields.Monetary(
+        string="Advantage (tax included)", compute="_compute_advantages"
     )
     country_code = fields.Char(
         related="company_id.account_fiscal_country_id.code", string="Country code"
@@ -893,16 +896,30 @@ class SaleOrder(models.Model):
                 tx.amount for tx in order.transaction_ids if tx.state in ("authorized", "done")
             )
 
-    def _compute_amount_undiscounted(self):
+    def _compute_advantages(self):
         for order in self:
-            total = 0.0
+            total = subtotal = 0.0
             for line in order.order_line:
-                total += (
-                    (line.price_subtotal * 100) / (100 - line.discount)
-                    if line.discount != 100
-                    else (line.price_unit * line.product_uom_qty)
+                base_line = line._get_base_line()
+                discount_factor = (
+                    (1 - base_line["discount"] / 100) if base_line["discount"] != 100 else 1
                 )
-            order.amount_undiscounted = total
+                incl_tax_discounted_price = base_line["tax_details"]["raw_total_included_currency"]
+                incl_tax_original_price = incl_tax_discounted_price / discount_factor
+                excl_tax_discounted_price = base_line["tax_details"]["raw_total_excluded_currency"]
+                excl_tax_original_price = excl_tax_discounted_price / discount_factor
+                total += (
+                    incl_tax_discounted_price - incl_tax_original_price
+                    if incl_tax_original_price > 0
+                    else incl_tax_discounted_price
+                )
+                subtotal += (
+                    excl_tax_discounted_price - excl_tax_original_price
+                    if excl_tax_original_price > 0
+                    else excl_tax_discounted_price
+                )
+            order.advantage_tax_incl = total
+            order.advantage_tax_excl = subtotal
 
     @api.depends("order_line.qty_delivered", "order_line.product_uom_qty", "state")
     def _compute_delivery_status(self):
