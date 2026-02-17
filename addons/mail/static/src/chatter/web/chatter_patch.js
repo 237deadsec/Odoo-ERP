@@ -398,16 +398,17 @@ const chatterPatch = {
         this.load(thread, ["suggestedRecipients"]);
     },
 
-    async onUploaded(data) {
-        await this.attachmentUploader.uploadData(data);
-        if (this.props.hasParentReloadOnAttachmentsChanged) {
-            this.reloadParentView();
-        }
-        this.state.isAttachmentBoxOpened = true;
-        if (this.rootRef.el) {
-            this.rootRef.el.scrollTop = 0;
-        }
-        this.state.thread.scrollTop = "bottom";
+    onUploaded(data) {
+        this.attachmentUploader.uploadData(data).then(() => {
+            if (this.props.hasParentReloadOnAttachmentsChanged) {
+                this.reloadParentView();
+            }
+            this.state.isAttachmentBoxOpened = true;
+            if (this.rootRef.el) {
+                this.rootRef.el.scrollTop = 0;
+            }
+            this.state.thread.scrollTop = "bottom";
+        });
     },
 
     async reloadParentView() {
