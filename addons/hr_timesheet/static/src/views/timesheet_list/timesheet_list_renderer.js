@@ -1,14 +1,14 @@
 
 import { ListRenderer } from "@web/views/list/list_renderer";
 
-export class TimesheetListRenderer extends ListRenderer
-{
+export class TimesheetListRenderer extends ListRenderer {
     setup()
     {
         super.setup();
-        this.MultiEditWhiteList = ["task_id"]
+        this.MultiEditLimitedFields = ["task_id"]
+        this.MultiEditBlackList = ["project_id"]
         this.lastLength = 0;
-        this.allowTasks = true;
+
     }
          
     isCellReadonly(column, record) {
@@ -18,16 +18,21 @@ export class TimesheetListRenderer extends ListRenderer
             this.lastLength = 0;
             return super.isCellReadonly(column,record)
         }
-        if(!this.MultiEditWhiteList.includes(column.name))
+        if(this.MultiEditBlackList.includes(column.name))
         {
             return true;
         }
-        if(this.lastLength != selected.length)
+        if(this.MultiEditLimitedFields.includes(column.name))
         {
-            this.lastLength = selected.length;
-            this.allowTasks = selected.every(line => line.data.project_id.id === selected[0].data.project_id.id);
+            if(this.lastLength != selected.length)
+            {
+                this.lastLength = selected.length;
+                this.allowTasks = selected.every(line => line.data.project_id.id === selected[0].data.project_id.id);
+            }
+            
+            return !this.allowTasks;
         }
-        return !this.allowTasks;
+        return false;
     }
 
 }
