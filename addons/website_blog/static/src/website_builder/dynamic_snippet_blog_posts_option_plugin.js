@@ -1,6 +1,6 @@
-import { setDatasetIfUndefined } from "@website/builder/plugins/options/dynamic_snippet_option_plugin";
 import { Plugin } from "@html_editor/plugin";
 import { registry } from "@web/core/registry";
+import { KeepLast } from "@web/core/utils/concurrency";
 
 /**
  * @typedef { Object } DynamicSnippetBlogPostsOptionShared
@@ -18,33 +18,47 @@ export class DynamicSnippetBlogPostsOptionPlugin extends Plugin {
         on_snippet_dropped_handlers: this.onSnippetDropped.bind(this),
     };
     setup() {
-        this.authors = undefined;
+        this.keepLast = new KeepLast();
     }
     getModelNameFilter() {
         return this.modelNameFilter;
     }
     async onSnippetDropped({ snippetEl }) {
         if (snippetEl.matches(".s_dynamic_snippet_blog_posts")) {
-            setDatasetIfUndefined(snippetEl, "filterByAuthorId", -1);
             await this.dependencies.dynamicSnippetOption.setOptionsDefaultValues(
                 snippetEl,
                 this.modelNameFilter
             );
         }
     }
-
-    async fetchAuthors() {
-        if (!this.authors) {
-            const websiteDomain = this._websiteDomain();
-            this.authors = await this.services.orm
-                .formattedReadGroup("blog.post", websiteDomain, ["author_id"], [])
-                .then((results) =>
-                    results.map((r) => ({ id: r.author_id[0], name: r.author_id[1] }))
-                );
+    async fetchAuthors(searchString) {
+        const websiteDomain = this._websiteDomain();
+        if (searchString) {
+            websiteDomain.push(["author_name", "ilike", searchString]);
         }
-        return this.authors;
-    }
 
+        const authors = await this.keepLast
+            .add(
+                this.services.orm.formattedReadGroup(
+                    "blog.post",
+                    websiteDomain,
+                    ["author_id"],
+                    [],
+                    { limit: 10 }
+                )
+            )
+            .then((results) =>
+                results.map((r) => ({
+                    label: r.author_id[1],
+                    value: {
+                        id: r.author_id[0],
+                        name: r.author_id[1],
+                    },
+                }))
+            );
+
+        return authors;
+    }
     _websiteDomain() {
         const websiteId = this.services.website.currentWebsite.id;
         return ["|", ["website_id", "=", false], ["website_id", "=", websiteId]];
