@@ -238,6 +238,7 @@ class AccountMoveLine(models.Model):
     )
     # Technical field holding custom data for the taxes computation engine.
     extra_tax_data = fields.Json()
+    document_tax_mode = fields.Selection(related='move_id.document_tax_mode')
 
     # === Reconciliation fields === #
     amount_residual = fields.Monetary(
@@ -400,6 +401,14 @@ class AccountMoveLine(models.Model):
         string='Unit Price',
         compute="_compute_price_unit", store=True, readonly=False, precompute=True,
         min_display_digits='Product Price',
+    )
+    previous_save_values = fields.Json(
+        string='Last Values Saved For Price Unit Calculation',
+        default={
+            'price_unit': 0.0,
+            'tax_ids': None,
+            'document_tax_mode': None,
+        }
     )
     price_subtotal = fields.Monetary(
         string='Subtotal',
@@ -1060,7 +1069,7 @@ class AccountMoveLine(models.Model):
         for line in self:
             line.sequence = seq_map.get(line.display_type, 100)
 
-    @api.depends('quantity', 'discount', 'price_unit', 'tax_ids', 'currency_id')
+    @api.depends('quantity', 'discount', 'price_unit', 'currency_id', 'tax_ids')
     def _compute_totals(self):
         """ Compute 'price_subtotal' / 'price_total' outside of `_sync_tax_lines` because those values must be visible for the
         user on the UI with draft moves and the dynamic lines are synchronized only when saving the record.
@@ -1079,10 +1088,10 @@ class AccountMoveLine(models.Model):
             line.price_subtotal = base_line['tax_details']['total_excluded_currency']
             line.price_total = base_line['tax_details']['total_included_currency']
 
-    @api.depends('product_id', 'product_uom_id')
+    @api.depends('product_id', 'product_uom_id', 'document_tax_mode')
     def _compute_price_unit(self):
         for line in self:
-            if not line.product_id or line.display_type in ('line_section', 'line_subsection', 'line_note') or line.is_imported:
+            if line.display_type in ('line_section', 'line_subsection', 'line_note') or line.is_imported:
                 continue
             if line.move_id.is_sale_document(include_receipts=True):
                 document_type = 'sale'
@@ -1090,14 +1099,43 @@ class AccountMoveLine(models.Model):
                 document_type = 'purchase'
             else:
                 document_type = 'other'
-            line.price_unit = line.product_id._get_tax_included_unit_price(
-                line.move_id.company_id,
-                line.move_id.currency_id,
-                line.move_id.date,
-                document_type,
-                fiscal_position=line.move_id.fiscal_position_id,
-                product_uom=line.product_uom_id,
-            )
+
+            tax_mode = line.move_id.document_tax_mode
+            # Avoiding re-computes due to re-clicking on the same tax mode
+            if line.price_unit and (tax_mode == line.previous_save_values['document_tax_mode']):
+                continue
+            # To decide if the price_unit should be computed based on manually inputted value or from product
+            if line.price_unit and (
+                # Making sure we cannot take the values from the product because:
+                line.price_unit != (line.product_id.list_price if tax_mode == 'tax_included' else line.product_id.after_tax_price)  # the price has been modified
+                or line.tax_ids.ids != line.product_id.taxes_id.ids  # the tax has been modified
+                or not line.product_id
+            ):
+                total_price_mapping = {
+                    'tax_included': 'total_included',
+                    'tax_excluded': 'total_excluded',
+                }
+                line.price_unit = line.tax_ids._filter_taxes_by_company(self.env.company).with_context(force_price_include=tax_mode=='tax_excluded').compute_all(
+                    price_unit=line.price_unit, product=line.product_id, partner=self.env['res.partner'], handle_price_include=tax_mode=='tax_excluded',
+                )[total_price_mapping[tax_mode]]
+
+            elif line.product_id:
+                # price_unit is computed based on values from the product record
+                line.price_unit = line.product_id._get_tax_included_unit_price(
+                    line.move_id.company_id,
+                    line.move_id.currency_id,
+                    line.move_id.date,
+                    document_type,
+                    fiscal_position=line.move_id.fiscal_position_id,
+                    product_uom=line.product_uom_id,
+                    document_tax_mode=line.move_id.document_tax_mode,
+                )
+            # To keep track of the last computed values in order to decide if a re-compute is necessary
+            line.previous_save_values = {
+                'price_unit': line.price_unit,
+                'tax_ids': line.tax_ids,
+                'document_tax_mode': line.move_id.document_tax_mode,
+            }
 
     @api.depends('product_id', 'product_uom_id')
     def _compute_tax_ids(self):

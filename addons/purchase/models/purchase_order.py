@@ -153,6 +153,14 @@ class PurchaseOrder(models.Model):
     tax_calculation_rounding_method = fields.Selection(
         related='company_id.tax_calculation_rounding_method',
         string='Tax calculation rounding method', readonly=True)
+    document_tax_mode = fields.Selection(
+        selection=[
+        ('tax_excluded', "Tax Excl."),
+        ('tax_included', "Tax Incl."),
+        ],
+        required=True,
+        default=lambda self: self.env.company.account_price_include,
+    )
     payment_term_id = fields.Many2one('account.payment.term', 'Payment Terms', domain="['|', ('company_id', '=', False), ('company_id', '=', company_id)]")
     incoterm_id = fields.Many2one('account.incoterms', 'Incoterm', help="International Commercial Terms are a series of predefined commercial terms used in international transactions.")
 
