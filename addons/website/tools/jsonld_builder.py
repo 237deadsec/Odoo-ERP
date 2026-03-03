@@ -44,7 +44,7 @@ class JsonLd:
 
     @staticmethod
     def _normalize_key(key: str) -> str:
-        """ Normalize a property key to JSON-LD format.
+        """Normalize a property key to JSON-LD format.
         Converts snake_case to camelCase and handles special cases.
         """
         if key == 'id':
@@ -71,8 +71,7 @@ class JsonLd:
         return self.values.get(self._normalize_key(key), default)
 
     def set(self, **kwargs) -> JsonLd:
-        """
-        Set properties on the schema.
+        """Set properties on the schema.
         Properties are automatically converted from snake_case to camelCase.
         Args:
             **kwargs: Property name-value pairs
@@ -116,10 +115,12 @@ class JsonLd:
             >>> product.add_nested(offers=[offer1, offer2, offer3])
         """
         for raw_key, builder in kwargs.items():
-            if not builder:
+            if builder is None:
                 continue
             key = self._normalize_key(raw_key)
             items = builder if isinstance(builder, list) else [builder]
+            if not items:
+                continue
             invalid = self._find_invalid_types(items, JsonLd)
             if invalid:
                 raise TypeError(
@@ -131,10 +132,11 @@ class JsonLd:
             elif isinstance(existing, JsonLd):
                 self.values[key] = [existing, *items]
             elif isinstance(existing, list):
-                if existing and not isinstance(existing[0], JsonLd):
+                invalid_existing = self._find_invalid_types(existing, JsonLd)
+                if invalid_existing:
                     raise TypeError(
                         f"add_nested() cannot append to key '{raw_key}': "
-                        f"existing list contains {existing[0].__class__.__name__}, not JsonLd")
+                        f"existing list contains {', '.join(invalid_existing)}, not JsonLd")
                 existing.extend(items)
             else:
                 raise TypeError(
@@ -144,8 +146,7 @@ class JsonLd:
 
     @staticmethod
     def datetime(dt) -> str | None:
-        """
-        Convert datetime to ISO-8601 string with timezone information.
+        """Convert datetime to ISO-8601 string with timezone information.
         Args:
             dt: Datetime object or compatible value
         Returns:
@@ -163,8 +164,7 @@ class JsonLd:
         return as_datetime.isoformat() if as_datetime else None
 
     def render_json(self) -> str:
-        """
-        Render the schema as JSON-LD string.
+        """Render the schema as JSON-LD string.
         Returns:
             JSON-LD string ready for use in HTML
         Example:
@@ -174,8 +174,7 @@ class JsonLd:
         return scriptsafe.dumps(self._render())
 
     def _render(self, include_context: bool = True) -> dict[str, Any]:
-        """
-        Render to dictionary.
+        """Render to dictionary.
         Args:
             include_context: Whether to include @context
         Returns:
@@ -231,7 +230,10 @@ class JsonLd:
                 f"render_structured_data_list() expects JsonLd instances, "
                 f"got: {', '.join(invalid)}",
             )
-        return scriptsafe.dumps([b._render() for b in builders if b])
+        rendered = [b._render() for b in builders if b]
+        if not rendered:
+            return False
+        return scriptsafe.dumps(rendered)
 
     @staticmethod
     def create_id_reference(schema_type: str, id_value: str) -> JsonLd:
