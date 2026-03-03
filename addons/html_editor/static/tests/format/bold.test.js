@@ -493,3 +493,58 @@ test("should not add history step for bold on collapsed selection", async () => 
     undo(editor);
     expect(getContent(el)).toBe(`<p>abcd[]</p>`);
 });
+<<<<<<< ad259bfc18f20335c7c0df83c218256c3fe04bda
+||||||| 4dd7bf0020def9ccdb05ec6ae3862616122b84df
+
+test("should not apply bold formatting for partial selection inside contenteditable false", async () => {
+    const { editor, el } = await setupEditor(`<p contenteditable="false">T[e]st</p>`);
+    bold(editor);
+    expect(getContent(el)).toBe(`<p contenteditable="false">T[e]st</p>`);
+    expect(queryOne(`p[contenteditable="false"]`).childNodes.length).toBe(1);
+});
+=======
+
+test("should not apply bold formatting for partial selection inside contenteditable false", async () => {
+    const { editor, el } = await setupEditor(`<p contenteditable="false">T[e]st</p>`);
+    bold(editor);
+    expect(getContent(el)).toBe(`<p contenteditable="false">T[e]st</p>`);
+    expect(queryOne(`p[contenteditable="false"]`).childNodes.length).toBe(1);
+});
+
+test("should toggle bold around non editable", async () => {
+    const { el, editor } = await setupEditor(`<p>[a</p><p contenteditable="false">b</p><p>c]</p>`);
+    bold(editor);
+    expect(getContent(el)).toBe(
+        `<p><strong>[a</strong></p><p contenteditable="false">b</p><p><strong>c]</strong></p>`
+    );
+    bold(editor);
+    expect(getContent(el)).toBe(`<p>[a</p><p contenteditable="false">b</p><p>c]</p>`);
+});
+
+test("should toggle bold across indented list items", async () => {
+    const { el, editor } = await setupEditor(`<ul>
+        <li><strong>A[B</strong></li>
+        <li>C]D</li>
+    </ul>`);
+    bold(editor);
+    expect(getContent(el)).toBe(`<ul>
+        <li><strong>A[B</strong></li>
+        <li><strong>C]</strong>D</li>
+    </ul>`);
+    bold(editor);
+    expect(getContent(el)).toBe(`<ul>
+        <li><strong>A</strong>[B</li>
+        <li>C]D</li>
+    </ul>`);
+});
+
+test("should toggle bold across nested spans", async () => {
+    const { el, editor } = await setupEditor(`<p><span><span>[A</span> </span></p><p>B]</p>`);
+    bold(editor);
+    expect(getContent(el)).toBe(
+        `<p><span><span><strong>[A</strong></span> </span></p><p><strong>B]</strong></p>`
+    );
+    bold(editor);
+    expect(getContent(el)).toBe(`<p><span><span>[A</span> </span></p><p>B]</p>`);
+});
+>>>>>>> 11692d9711e1622c2ad77eb8b4ce67251d8fb868
