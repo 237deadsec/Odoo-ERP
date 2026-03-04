@@ -4442,6 +4442,27 @@
         />
     </record>
 
+    <record id="payment_method_wero" model="payment.method">
+        <field name="name">Wero</field>
+        <field name="code">wero</field>
+        <field name="sequence">1000</field>
+        <field name="active">False</field>
+        <field name="image" type="bytes" file="payment/static/img/wero.png"/>
+        <field name="support_tokenization">False</field>
+        <field name="support_express_checkout">False</field>
+        <field name="support_manual_capture">none</field>
+        <field name="support_refund">partial</field>
+        <field name="supported_country_ids"
+               eval="[Command.set([
+                         ref('base.be'),
+                         ref('base.de'),
+                     ])]"
+        />
+        <field name="supported_currency_ids"
+               eval="[Command.set([ref('base.EUR'),])]"
+        />
+    </record>
+
     <record id="payment_method_woori" model="payment.method">
         <field name="name">Woori Bank</field>
         <field name="code">woori</field>
