@@ -130,23 +130,20 @@ class PosEdiXmlUBL21(models.AbstractModel):
             },
         })
 
-    def _add_pos_order_line_nodes(self, document_node, vals):
-        line_idx = 1
+    def _enumerate_pos_order_base_lines(self, vals, start=1):
+        return self._enumerate_document_base_lines(vals, start)
 
+    def _add_pos_order_line_nodes(self, document_node, vals):
         line_tag = self._get_tags_for_document_type(vals)['document_line']
         document_node[line_tag] = line_nodes = []
-        for base_line in vals['base_lines']:
-            # Only use product lines to generate the UBL InvoiceLines.
-            # Other lines should be represented as AllowanceCharges.
-            if not self._is_document_allowance_charge(base_line):
-                line_vals = {
-                    **vals,
-                    'line_idx': line_idx,
-                    'base_line': base_line,
-                }
-                line_node = self._get_pos_order_line_node(line_vals)
-                line_nodes.append(line_node)
-                line_idx += 1
+        for line_idx, base_line in self._enumerate_pos_order_base_lines(vals):
+            line_vals = {
+                **vals,
+                'line_idx': line_idx,
+                'base_line': base_line,
+            }
+            line_node = self._get_pos_order_line_node(line_vals)
+            line_nodes.append(line_node)
 
     def _get_pos_order_line_node(self, vals):
         self._add_pos_order_line_vals(vals)

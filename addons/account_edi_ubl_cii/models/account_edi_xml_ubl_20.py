@@ -635,6 +635,10 @@ class AccountEdiXmlUBL20(models.AbstractModel):
             grouping_key['tax_name'] = tax.name
         return grouping_key
 
+    def _enumerate_invoice_lines(self, invoice, start=0):
+        invoice_lines = invoice.invoice_line_ids.filtered(lambda line: line.display_type not in ('line_note', 'line_section') and line._check_edi_line_tax_required())
+        return enumerate(invoice_lines, start=start)
+
     def _export_invoice_vals(self, invoice):
         # Old helper used only for non-BIS3 UBLs, removed in saas-18.4.
         # If you change this method, please change the corresponding new helper as well (at the end of this file).
@@ -665,10 +669,9 @@ class AccountEdiXmlUBL20(models.AbstractModel):
         # Compute values for invoice lines.
         line_extension_amount = 0.0
 
-        invoice_lines = invoice.invoice_line_ids.filtered(lambda line: line.display_type not in ('line_note', 'line_section') and line._check_edi_line_tax_required())
         document_allowance_charge_vals_list = self._get_document_allowance_charge_vals_list(invoice, taxes_vals)
         invoice_line_vals_list = []
-        for line_id, line in enumerate(invoice_lines):
+        for line_id, line in self._enumerate_invoice_lines(invoice):
             line_taxes_vals = taxes_vals['tax_details_per_record'][line]
             line_vals = self._get_invoice_line_vals(line, line_id, {**line_taxes_vals, 'invoice_line': line})
             invoice_line_vals_list.append(line_vals)
@@ -1378,23 +1381,20 @@ class AccountEdiXmlUBL20(models.AbstractModel):
         self._add_invoice_line_optional_nodes(line_node, vals)
         return line_node
 
-    def _add_invoice_line_nodes(self, document_node, vals):
-        line_idx = 1
+    def _enumerate_invoice_base_lines(self, vals, start=1):
+        return self._enumerate_document_base_lines(vals, start)
 
+    def _add_invoice_line_nodes(self, document_node, vals):
         line_tag = self._get_tags_for_document_type(vals)['document_line']
         document_node[line_tag] = line_nodes = []
-        for base_line in vals['base_lines']:
-            # Only use product lines to generate the UBL InvoiceLines.
-            # Other lines should be represented as AllowanceCharges.
-            if not self._is_document_allowance_charge(base_line):
-                line_vals = {
-                    **vals,
-                    'line_idx': line_idx,
-                    'base_line': base_line,
-                }
-                line_node = self._get_invoice_line_node(line_vals)
-                line_nodes.append(line_node)
-                line_idx += 1
+        for line_idx, base_line in self._enumerate_invoice_base_lines(vals):
+            line_vals = {
+                **vals,
+                'line_idx': line_idx,
+                'base_line': base_line,
+            }
+            line_node = self._get_invoice_line_node(line_vals)
+            line_nodes.append(line_node)
 
     def _add_invoice_line_vals(self, vals):
         self._add_document_line_vals(vals)
@@ -1801,21 +1801,25 @@ class AccountEdiXmlUBL20(models.AbstractModel):
         self._add_document_line_pricing_reference_nodes(line_node, vals)
         return line_node
 
-    def _add_document_line_nodes(self, document_node, vals):
-        line_idx = 1
+    def _filter_document_base_lines(self, vals):
+        # Only use product lines to generate the UBL InvoiceLines.
+        # Other lines should be represented as AllowanceCharges.
+        return filter(lambda l: not self._is_document_allowance_charge(l), vals['base_lines'])
 
+    def _enumerate_document_base_lines(self, vals, start=1):
+        return enumerate(self._filter_document_base_lines(vals), start=start)
+
+    def _add_document_line_nodes(self, document_node, vals):
         line_tag = self._get_tags_for_document_type(vals)['document_line']
         document_node[line_tag] = line_nodes = []
-        for base_line in vals['base_lines']:
-            if not self._is_document_allowance_charge(base_line):
-                line_vals = {
-                    **vals,
-                    'line_idx': line_idx,
-                    'base_line': base_line,
-                }
-                line_node = self._get_document_line_node(line_vals)
-                line_nodes.append(line_node)
-                line_idx += 1
+        for line_idx, base_line in self._enumerate_document_base_lines(vals):
+            line_vals = {
+                **vals,
+                'line_idx': line_idx,
+                'base_line': base_line,
+            }
+            line_node = self._get_document_line_node(line_vals)
+            line_nodes.append(line_node)
 
     # -------------------------------------------------------------------------
     # EXPORT: Templates for document-level allowance charge nodes

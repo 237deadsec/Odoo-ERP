@@ -265,26 +265,42 @@ class PosEdiXmlUBL21Jo(models.AbstractModel):
         return line_node
 
     def _get_pos_order_line_id(self, vals):
-        if not vals['is_refund']:
-            return vals['line_idx']
+        # only kept for stable policy, would be removed in FWs
+        return vals['line_idx']
 
-        line_id = -1
-        refund_line = vals['base_line']['record']
-        order_lines = vals['pos_order'].refunded_order_id.lines
-        for order_line_id, order_line in enumerate(order_lines, 1):
-            if refund_line.product_id == order_line.product_id \
-                    and refund_line.price_unit == order_line.price_unit \
-                    and refund_line.discount == order_line.discount:
-                line_id = order_line_id
-                break
-        if line_id == -1:
-            line_id = len(order_lines) + vals['line_idx']
+    def _enumerate_pos_order_base_lines(self, vals, start=1):
+        if vals['is_refund']:
+            order_vals = {
+                **vals,
+                'is_refund': False,
+                'pos_order': vals['pos_order'].refunded_order_id,
+            }
+            self._add_pos_order_base_lines_vals(order_vals)
+            order_edi_id_x_base_line = dict(self._enumerate_pos_order_base_lines(order_vals, start))
+            overflow_edi_id = len(order_edi_id_x_base_line) + 1
 
-        return line_id
+            refund_edi_id_x_base_line = {}
+            refund_base_lines = self._filter_document_base_lines(vals)
+            for refund_base_line in refund_base_lines:
+                matching_edi_ids = [
+                    line_id for line_id, base_line in order_edi_id_x_base_line.items()
+                    if base_line['product_id'] == refund_base_line['product_id']
+                    and base_line['price_unit'] == refund_base_line['price_unit']
+                    and base_line['discount'] == refund_base_line['discount']
+                    and base_line['quantity'] >= abs(refund_base_line['quantity'])
+                ]
 
-    def _add_pos_order_line_id_nodes(self, line_node, vals):
-        line_id = self._get_pos_order_line_id(vals)
-        line_node['cbc:ID'] = {'_text': line_id}
+                if matching_edi_ids:
+                    edi_id = min(matching_edi_ids, key=lambda line_id: order_edi_id_x_base_line[line_id]['quantity'])
+                    refund_edi_id_x_base_line[edi_id] = refund_base_line
+                    order_edi_id_x_base_line.pop(edi_id)
+                else:
+                    refund_edi_id_x_base_line[overflow_edi_id] = refund_base_line
+                    overflow_edi_id += 1
+
+            return refund_edi_id_x_base_line.items()
+        else:
+            return super()._enumerate_pos_order_base_lines(vals, start)
 
     def _add_pos_order_line_item_nodes(self, line_node, vals):
         product = vals['base_line']['product_id']
