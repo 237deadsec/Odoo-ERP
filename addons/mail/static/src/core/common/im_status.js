@@ -6,6 +6,19 @@ import { registry } from "@web/core/registry";
 
 export const imStatusDataRegistry = registry.category("mail.im_status_data");
 
+export function hasDisplayableImStatus({ member, persona, user } = {}) {
+    const imStatusPersona = user?.partner_id || persona || member?.persona;
+    const imStatusUser = user || imStatusPersona?.main_user_id;
+    const data = imStatusDataRegistry
+        .getAll()
+        .find((r) => r.condition({ member, user: imStatusUser }));
+    return Boolean(
+        imStatusPersona?.im_status &&
+            data?.icon?.[imStatusPersona.im_status] &&
+            data?.title?.[imStatusPersona.im_status]
+    );
+}
+
 imStatusDataRegistry.add(
     "mail",
     {
@@ -16,7 +29,6 @@ imStatusDataRegistry.add(
             busy: "fa fa-minus-circle",
             offline: "fa fa-circle-o",
             bot: "fa fa-heart o-xsmaller o-pt-0_5",
-            default: "fa fa-question-circle",
         },
         title: {
             online: _t("User is online"),
@@ -24,7 +36,6 @@ imStatusDataRegistry.add(
             busy: _t("User is busy"),
             offline: _t("User is offline"),
             bot: _t("User is a bot"),
-            default: _t("No IM status available"),
         },
     },
     { sequence: 100 }
@@ -75,12 +86,20 @@ export class ImStatus extends Component {
 
     get icon() {
         const data = this.activeImStatusData;
-        return data.icon[this.persona.im_status] || data.icon.default || data.icon;
+        return data?.icon?.[this.persona?.im_status];
     }
 
     get title() {
         const data = this.activeImStatusData;
-        return data.title[this.persona.im_status] || data.title.default || data.title;
+        return data?.title?.[this.persona?.im_status];
+    }
+
+    get hasDisplayableStatus() {
+        return hasDisplayableImStatus({
+            member: this.props.member,
+            persona: this.props.persona,
+            user: this.props.user,
+        });
     }
 
     get colorClass() {
