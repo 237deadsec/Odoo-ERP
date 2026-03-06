@@ -111,6 +111,21 @@
         </xpath>
     </template>
 
+    <template
+        id="cta_wrapper_boxed_wishlist"
+        inherit_id="website_sale.cta_wrapper_boxed"
+        name="Bordered CTA Wrapper - Wishlist"
+    >
+        <xpath expr="//div[@id='o_wsale_cta_wrapper']" position="attributes">
+            <attribute
+                name="t-att-class"
+                remove="(' o_wsale_cta_wrapper_boxed border rounded p-3' if not combination_info['prevent_zero_price_sale'] else '')"
+                add="' o_wsale_cta_wrapper_boxed border rounded p-3'"
+                separator=" + "
+            />
+        </xpath>
+    </template>
+
     <template id="header_wishlist_link" name="Header Wishlist Link">
         <t t-nocache="The wishlist may vary and depends on the user."
            t-nocache-_icon="_icon"

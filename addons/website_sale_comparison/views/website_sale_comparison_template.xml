@@ -341,4 +341,19 @@
         </div>
     </template>
 
+    <template
+        id="cta_wrapper_boxed_comparison"
+        inherit_id="website_sale.cta_wrapper_boxed"
+        name="Bordered CTA Wrapper - Comparison"
+    >
+        <xpath expr="//div[@id='o_wsale_cta_wrapper']" position="attributes">
+            <attribute
+                name="t-att-class"
+                remove="(' o_wsale_cta_wrapper_boxed border rounded p-3' if not combination_info['prevent_zero_price_sale'] else '')"
+                add="' o_wsale_cta_wrapper_boxed border rounded p-3'"
+                separator=" + "
+            />
+        </xpath>
+    </template>
+
 </odoo>
