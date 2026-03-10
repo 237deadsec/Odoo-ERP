@@ -86,9 +86,9 @@ class IrWebsocket(models.AbstractModel):
             | guest
         )
         # sudo - res.users: can access users of allowed partners
-        data["channels"].update(
-            (user, "presence") for user in allowed_partners.sudo().user_ids.sudo(False)
-        )
+        allowed_users = allowed_partners.sudo().user_ids.sudo(False)
+        if user and not user.share:
+            data["channels"].update((user, "presence") for user in allowed_users)
         data["channels"].update((guest, "presence") for guest in allowed_guests)
         # There is a gap between a subscription client side (which is debounced)
         # and the actual subcription thus presences can be missed. Send a
@@ -97,7 +97,7 @@ class IrWebsocket(models.AbstractModel):
             Domain(
                 "user_id",
                 "in",
-                allowed_partners.with_context(active_test=False).sudo().user_ids.ids,
+                allowed_users.with_context(active_test=False).ids if user and not user.share else [],
             )
             | Domain("guest_id", "in", allowed_guests.ids)
         )

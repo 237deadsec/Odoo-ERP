@@ -407,6 +407,14 @@ class TestDiscussTools(MailCase):
         data = store.get_result()
         self.assertEqual({"res.users": [{"id": user_a.id, "_DELETE": True}]}, data)
 
+    def test_399_is_for_internal_users_presence_not_generic(self):
+        user = new_test_user(self.env, "test_user_399@example.com", groups="base.group_user")
+        channel = self.env["discuss.channel"].create({"name": "General"})
+        store = Store(bus_channel=channel, bus_subchannel="presence").add(
+            user, lambda res: res.attr("name") if res.is_for_internal_users() else None,
+        )
+        self.assertEqual(store.get_result(), {})
+
     # 4xx Tests many command modes
 
     def test_450_replace_clear_existing_data(self):

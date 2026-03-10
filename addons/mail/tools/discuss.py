@@ -949,10 +949,11 @@ class Store:
                 bus_record = env.user
             return (
                 isinstance(bus_record, env.registry["res.users"])
-                and self.target.subchannel is None
+                and self.target.subchannel in [None, "presence"]
                 and bus_record._is_internal()
             ) or (
                 isinstance(bus_record, env.registry["discuss.channel"])
+                and self.target.subchannel in [None, "internal_users"]
                 and (
                     self.target.subchannel == "internal_users"
                     or (
@@ -962,6 +963,7 @@ class Store:
                 )
             ) or (
                 isinstance(bus_record, env.registry["res.groups"])
+                and self.target.subchannel is None
                 and env.ref("base.group_user") in bus_record.all_implied_ids
             )
 
