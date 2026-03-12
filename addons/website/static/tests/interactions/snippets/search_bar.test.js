@@ -41,32 +41,40 @@ function supportAutocomplete() {
         expect(json.params.term).toBe("xyz");
         expect(json.params.order).toBe("test desc");
         expect(json.params.limit).toBe(3);
-        return {
-            results: {
-                pages: {
-                    groupName: "Pages",
-                    templateKey: "website.search_items_page",
-                    search_count: 3,
-                    limit: 3,
-                    data: [
-                        {
-                            _fa: "fa-file-o",
-                            name: "Xyz 1",
-                            website_url: "/website/test/xyz-1",
-                        },
-                        {
-                            _fa: "fa-file-o",
-                            name: "Xyz 2",
-                            website_url: "/website/test/xyz-2",
-                        },
-                        {
-                            _fa: "fa-file-o",
-                            name: "Xyz 3",
-                            website_url: "/website/test/xyz-3",
-                        },
-                    ],
-                },
+        const data = [
+            {
+                _fa: "fa-file-o",
+                name: "Xyz 1",
+                website_url: "/website/test/xyz-1",
             },
+            {
+                _fa: "fa-file-o",
+                name: "Xyz 2",
+                website_url: "/website/test/xyz-2",
+            },
+            {
+                _fa: "fa-file-o",
+                name: "Xyz 3",
+                website_url: "/website/test/xyz-3",
+            },
+        ];
+        return {
+            results: data
+                .map(
+                    (item) =>
+                        `<li class="o_search_result_item rounded">
+                            <a class="o_search_result_link d-flex gap-2 p-2 text-decoration-none text-muted" href="${item.website_url}">
+                                <i class="o_search_result_image flex-shrink-0 align-content-center rounded-2 fs-6 text-center text-muted fa ${item._fa}"></i>
+                                <div class="o_search_result_content d-flex flex-grow-1">
+                                    <div>
+                                        <h3 class="h6 mb-0 d-inline">${item.name}</h3>
+                                    </div>
+                                    <div class="o_search_result_description d-empty-none w-100 w-md-50"></div>
+                                </div>
+                            </a>
+                        </li>`
+                )
+                .join(""),
         };
     });
 }

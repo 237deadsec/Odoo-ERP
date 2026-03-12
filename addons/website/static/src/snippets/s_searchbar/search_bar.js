@@ -6,7 +6,6 @@ import { rpc } from "@web/core/network/rpc";
 import { getTemplate } from "@web/core/templates";
 import { KeepLast } from "@web/core/utils/concurrency";
 import { utils as ui } from "@web/core/ui/ui_service";
-import { _t } from "@web/core/l10n/translation";
 import { renderToElement } from "@web/core/utils/render";
 
 export class SearchBar extends Interaction {
@@ -23,7 +22,6 @@ export class SearchBar extends Interaction {
         ".search-query": {
             "t-on-input": this.debounced(this.onInput, 400),
             "t-on-keydown": this.onKeydown,
-            "t-on-search": this.onSearch,
             "t-on-click": this.removeKeyboardNavigation,
         },
         ".o_search_result_item a": {
@@ -60,6 +58,7 @@ export class SearchBar extends Interaction {
             // Make it easy for customization to disable fuzzy matching on specific searchboxes
             allowFuzzy: !(dataset.noFuzzy && JSON.parse(dataset.noFuzzy)),
             proportionateAllocation: true,
+            renderTemplate: true,
         };
         for (const fieldEl of form.querySelectorAll("input[type='hidden']")) {
             this.options[fieldEl.name] = fieldEl.value;
@@ -113,17 +112,6 @@ export class SearchBar extends Interaction {
             ),
             options: this.options,
         });
-
-        const field_set = new Set(this.getFieldsNames());
-        for (const group of Object.values(res.results)) {
-            for (const record of group.data) {
-                for (const key of field_set) {
-                    if (record[key]) {
-                        record[key] = markup(record[key]);
-                    }
-                }
-            }
-        }
         return res;
     }
 
@@ -145,7 +133,7 @@ export class SearchBar extends Interaction {
             this.menuEl = this.renderAt(
                 template,
                 {
-                    results: results,
+                    results: markup(results),
                     parts: res["parts"],
                     limit: this.limit,
                     search: this.inputEl.value,
@@ -164,9 +152,7 @@ export class SearchBar extends Interaction {
      */
     updateButtonContent(count) {
         this.hideLoadingSpinner();
-        this.buttonEl.toggleAttribute("disabled", count === 0);
-        const countText = count <= 1 ? _t("%s result", count) : _t("%s results", count);
-        this.resultsEl.querySelector(".o_search_count").textContent = countText;
+        this.resultsEl.querySelector(".o_search_count").textContent = count;
     }
 
     hideLoadingSpinner() {
@@ -179,10 +165,6 @@ export class SearchBar extends Interaction {
         this.resultsEl.classList.add("d-none");
         this.iconEl.classList.add("d-none");
         this.spinnerEl.classList.remove("d-none");
-    }
-
-    getFieldsNames() {
-        return ["description", "name", "search_item_metadata", "tags"];
     }
 
     async onInput() {
@@ -247,6 +229,9 @@ export class SearchBar extends Interaction {
                     nextFocusedEl.focus();
                 }
                 break;
+            case "Enter":
+                this.limit = 0; // prevent autocomplete
+                break;
             case "Tab":
                 this.el.classList.add("o_keyboard_navigation");
                 break;
@@ -303,20 +288,6 @@ export class SearchBar extends Interaction {
             { once: true }
         );
         modal.show();
-    }
-
-    /**
-     * @param {MouseEvent} ev
-     */
-    onSearch(ev) {
-        if (this.inputEl.value) {
-            // actual search
-            this.limit = 0; // prevent autocomplete
-        } else {
-            // clear button clicked
-            this.render(); // remove existing suggestions
-            ev.preventDefault();
-        }
     }
 }
 

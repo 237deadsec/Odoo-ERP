@@ -125,12 +125,11 @@ class WebsiteCover_PropertiesMixin(models.AbstractModel):
 
     def _get_image_url(self):
         self.ensure_one()
-        properties = json_safe.loads(self.cover_properties)
-        img = properties.get('background-image')
+        img = self._get_background()
         if not img:
             return None
         match = re.search(r"url\(\s*(['\"]?)(?P<url>.*?)\1\s*\)", img)
-        return match.group('url') if match else img
+        return match.group('url') if match else None
 
     def write(self, vals):
         if 'cover_properties' not in vals:
