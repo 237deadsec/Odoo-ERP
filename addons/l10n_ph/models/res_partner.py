@@ -7,6 +7,13 @@ class ResPartner(models.Model):
     _inherit = "res.partner"
 
     branch_code = fields.Char("Branch Code", default='000', compute='_compute_branch_code', store=True)
+    l10n_ph_entity_type = fields.Selection([
+            ('individual', 'Individual'),
+            ('corporation', 'Corporation'),
+        ],
+        string='Type of Entity',
+        help='Philippines: Defines the type of entity.'
+    )
     first_name = fields.Char("First Name")
     middle_name = fields.Char("Middle Name")
     last_name = fields.Char("Last Name")
