@@ -494,22 +494,20 @@ class WebsiteSale(payment_portal.PaymentPortal):
             zip(products, (variant_by_id.get(vid, Product) for vid in product_variant_ids))
         )
 
-        ProductAttribute = request.env['product.attribute']
-        pavs_per_attribute = defaultdict(list)
+        ProductAttribute = request.env["product.attribute"]
+        pavs_per_attribute = defaultdict(lambda: request.env["product.attribute.value"])
         if products:
-            grouped_pavs = request.env['product.attribute.value']._read_group(
+            grouped_pavs = request.env["product.attribute.value"]._read_group(
                 domain=[
-                    ('pav_attribute_line_ids.product_tmpl_id.id', 'in', search_product.ids),
-                    ('attribute_id.visibility', '=', 'visible'),
+                    ("pav_attribute_line_ids.product_tmpl_id.id", "in", search_product.ids),
+                    ("attribute_id.visibility", "=", "visible"),
                 ],
-                groupby=['attribute_id'],
-                order='attribute_id',
-                aggregates=['id:recordset'],
+                groupby=["attribute_id"],
+                order="attribute_id",
+                aggregates=["id:recordset"],
             )
-            for attribute, pavs in grouped_pavs:
-                pavs_per_attribute[attribute] = pavs
-            attributes = pavs_per_attribute.keys()
-
+            pavs_per_attribute.update(grouped_pavs)
+            attributes = ProductAttribute.concat(*pavs_per_attribute.keys())
         else:
             attributes = ProductAttribute.browse(attribute_ids).sorted()
         products_prices = products._get_sales_prices(website)
@@ -556,9 +554,8 @@ class WebsiteSale(payment_portal.PaymentPortal):
             "previewed_attribute_values": lazy(
                 lambda: products._get_previewed_attribute_values(category, product_query_params)
             ),
+            "pavs_per_attribute": pavs_per_attribute,
         }
-        if pavs_per_attribute:
-            values['pavs_per_attribute'] = pavs_per_attribute
         if filter_by_price_enabled:
             values["min_price"] = min_price or available_min_price
             values["max_price"] = max_price or available_max_price
