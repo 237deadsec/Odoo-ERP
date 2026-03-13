@@ -89,8 +89,10 @@ export class BuilderSelectionRestrictionPlugin extends Plugin {
      * Manages the selection made with the "Control + A" key.
      */
     onCtrlAKeydown() {
-        const { editableSelection, currentSelectionIsInEditable } =
+        const { editableSelection, documentSelectionIsInEditable } =
             this.dependencies.selection.getSelectionData();
+        const currentSelectionIsInEditable =
+            documentSelectionIsInEditable && this.dependencies.selection.editableDocumentHasFocus();
         const { anchorNode } = editableSelection;
         if (!currentSelectionIsInEditable || this.isCtrlAIgnoredPredicate(editableSelection)) {
             return;
@@ -106,8 +108,10 @@ export class BuilderSelectionRestrictionPlugin extends Plugin {
      * @param {Event} ev
      */
     restrictMouseSelection(ev) {
-        const { editableSelection, currentSelectionIsInEditable } =
+        const { editableSelection, documentSelectionIsInEditable } =
             this.dependencies.selection.getSelectionData();
+        const currentSelectionIsInEditable =
+            documentSelectionIsInEditable && this.dependencies.selection.editableDocumentHasFocus();
         const { anchorNode } = editableSelection;
         if (!currentSelectionIsInEditable || editableSelection.isCollapsed) {
             return;
