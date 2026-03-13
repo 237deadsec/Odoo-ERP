@@ -1,6 +1,13 @@
 import { render } from "@web/owl2/utils";
 import { beforeEach, expect, test } from "@odoo/hoot";
-import { click, edit, press, queryAllTexts, queryOne } from "@odoo/hoot-dom";
+import {
+    click,
+    edit,
+    press,
+    queryAllTexts,
+    queryOne,
+    manuallyDispatchProgrammaticEvent,
+} from "@odoo/hoot-dom";
 import { animationFrame, mockDate } from "@odoo/hoot-mock";
 import { Component, xml } from "@odoo/owl";
 import {
@@ -47,6 +54,7 @@ const SELECTORS = {
     ...treeEditorSELECTORS,
     debugArea: ".o_expression_editor_debug_container textarea",
 };
+// import { manuallyDispatchProgrammaticEvent } from "@odoo/hoot-dom";
 
 /**
  * @param {string} value
@@ -502,6 +510,7 @@ test(`date: "in range" operator`, async () => {
         "Year to date",
         "Last 365 days",
         "Date range",
+        "Relative range",
     ]);
 
     await selectValue("last7Days");
@@ -549,6 +558,36 @@ test(`date: "in range" operator`, async () => {
     expect.verifySteps([
         formatExpr(
             `date >= (context_today() + relativedelta(days = -365)).strftime("%Y-%m-%d") and date < (context_today()).strftime("%Y-%m-%d")`
+        ),
+    ]);
+
+    await selectValue("relativeRange");
+    expect(`${SELECTORS.valueEditor} select:first`).toHaveValue('"relativeRange"');
+    expect.verifySteps([
+        formatExpr(
+            `date >= (context_today() + relativedelta(days = -1)).strftime("%Y-%m-%d") and date < (context_today()).strftime("%Y-%m-%d")`
+        ),
+    ]);
+
+    const input = queryOne(`${SELECTORS.valueEditor} input[type="number"]`);
+    input.value = "-5";
+    manuallyDispatchProgrammaticEvent(input, "change");
+    await contains(`${SELECTORS.valueEditor} select:last`).select('"month"');
+    expect.verifySteps([
+        formatExpr(
+            'date > context_today().strftime("%Y-%m-%d") and date <= (context_today() + relativedelta(days = 5)).strftime("%Y-%m-%d")'
+        ),
+        formatExpr(
+            'date > context_today().strftime("%Y-%m-%d") and date <= (context_today() + relativedelta(months = 5)).strftime("%Y-%m-%d")'
+        ),
+    ]);
+
+    // Important that it stays a relative range with 0 to make key nav work on number input
+    await contains(`${SELECTORS.valueEditor} input[type="number"]`).edit("0");
+    await animationFrame();
+    expect.verifySteps([
+        formatExpr(
+            'date > context_today().strftime("%Y-%m-%d") and date <= (context_today() + relativedelta(months = 0)).strftime("%Y-%m-%d")'
         ),
     ]);
 
@@ -605,6 +644,7 @@ test(`datetime: "in range" operator`, async () => {
         "Year to date",
         "Last 365 days",
         "Date range",
+        "Relative range",
     ]);
 
     await selectValue("last7Days");
@@ -664,6 +704,40 @@ test(`datetime: "in range" operator`, async () => {
                     and
                 datetime < datetime.datetime.combine(context_today() + relativedelta(days = 1), datetime.time(0, 0, 0)).to_utc().strftime("%Y-%m-%d %H:%M:%S")
             `
+        ),
+    ]);
+
+    await selectValue("relativeRange");
+    expect(`${SELECTORS.valueEditor} select:first`).toHaveValue('"relativeRange"');
+    expect.verifySteps([
+        formatExpr(
+            `
+                datetime >= datetime.datetime.combine(context_today() + relativedelta(days = -1), datetime.time(0, 0, 0)).to_utc().strftime("%Y-%m-%d %H:%M:%S") 
+                    and
+                datetime < datetime.datetime.combine(context_today(), datetime.time(0, 0, 0)).to_utc().strftime("%Y-%m-%d %H:%M:%S")
+            `
+        ),
+    ]);
+
+    const input = queryOne(`${SELECTORS.valueEditor} input[type="number"]`);
+    input.value = "-5";
+    manuallyDispatchProgrammaticEvent(input, "change");
+    await contains(`${SELECTORS.valueEditor} select:last`).select('"month"');
+    expect.verifySteps([
+        formatExpr(
+            'datetime > datetime.datetime.combine(context_today(), datetime.time(0, 0, 0)).to_utc().strftime("%Y-%m-%d %H:%M:%S") and datetime <= datetime.datetime.combine(context_today() + relativedelta(days = 5), datetime.time(0, 0, 0)).to_utc().strftime("%Y-%m-%d %H:%M:%S")'
+        ),
+        formatExpr(
+            'datetime > datetime.datetime.combine(context_today(), datetime.time(0, 0, 0)).to_utc().strftime("%Y-%m-%d %H:%M:%S") and datetime <= datetime.datetime.combine(context_today() + relativedelta(months = 5), datetime.time(0, 0, 0)).to_utc().strftime("%Y-%m-%d %H:%M:%S")'
+        ),
+    ]);
+
+    // Important that it stays a relative range with 0 to make key nav work on number input
+    await contains(`${SELECTORS.valueEditor} input[type="number"]`).edit("0");
+    await animationFrame();
+    expect.verifySteps([
+        formatExpr(
+            'datetime > datetime.datetime.combine(context_today(), datetime.time(0, 0, 0)).to_utc().strftime("%Y-%m-%d %H:%M:%S") and datetime <= datetime.datetime.combine(context_today() + relativedelta(months = 0), datetime.time(0, 0, 0)).to_utc().strftime("%Y-%m-%d %H:%M:%S")'
         ),
     ]);
 

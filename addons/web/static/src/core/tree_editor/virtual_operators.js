@@ -157,6 +157,62 @@ function makeStrictBetween(path, value1, value2, isProperty) {
     ]);
 }
 
+/**
+ *  Returns the relative range the domain matches (simple because as of now always compared to today)
+ *  PAST relativity: PATH >= "today -Xd" AND < "today" OR Future relativity: PATH > "today" AND <= "today +Xd"
+ *  TODO: make it work with generateSmartDate = false (done in a later commit)
+ *  @returns {Object | false} : {path[string]: field name eg. date_order, value[number]: X day, unit[string]: 3 xxx }
+ */
+function isRelativeBetween(c) {
+    if (!isSimpleAnd(c)) {
+        return false;
+    }
+    const [{ path: p1, operator: op1, value: v1 }, { path: p2, operator: op2, value: v2 }] =
+        c.children;
+    if (p1 !== p2 || typeof v1 !== "string" || typeof v2 !== "string") {
+        return false;
+    }
+
+    const RELATIVE_DATE_RE = /^today\s*([+-])\s*(\d+)\s*([dwmy])$/;
+    const relativeUnit = { w: "week", m: "month", y: "year", d: "day" };
+
+    if (op1 === ">=" && op2 === "<" && v2.trim() === "today") {
+        const match = v1.trim().match(RELATIVE_DATE_RE);
+        if (match && match[1] === "-" && relativeUnit[match[3]]) {
+            return {
+                path: p1,
+                value: Number(match[2]),
+                unit: relativeUnit[match[3]],
+            };
+        }
+    } else if (op1 === ">" && op2 === "<=" && v1.trim() === "today") {
+        const match = v2.trim().match(RELATIVE_DATE_RE);
+        if (match && match[1] === "+" && relativeUnit[match[3]]) {
+            return {
+                path: p1,
+                value: -Number(match[2]),
+                unit: relativeUnit[match[3]],
+            };
+        }
+    }
+    return false;
+}
+
+/**
+ *  TODO: make it work with generateSmartDate = false (done in a later commit)
+ */
+function makeRelativeBetween(path, value1, value2) {
+    const unit = { week: "w", month: "m", year: "y" }[value2] || "d";
+    const diff = `${Math.abs(value1)}${unit}`;
+
+    let dom = [condition(path, ">=", `today -${diff}`), condition(path, "<", "today")];
+    if (value1 <= 0) {
+        dom = [condition(path, ">", "today"), condition(path, "<=", `today +${diff}`)];
+    }
+
+    return connector("&", dom);
+}
+
 function boundDate(delta) {
     if (!delta) {
         return expression(`context_today().strftime("%Y-%m-%d")`);
@@ -234,6 +290,12 @@ function introduceInRangeOperators(tree, options = {}) {
                 }
             }
         }
+        const relativeRange = isRelativeBetween(c);
+        if (relativeRange) {
+            const fieldType = options.getFieldDef?.(relativeRange.path)?.type;
+            const value = [fieldType, "relativeRange", relativeRange.value, relativeRange.unit];
+            return condition(relativeRange.path, "in range", value);
+        }
         const res2 = isBetween(c);
         if (res2) {
             // @ts-ignore
@@ -277,6 +339,8 @@ function eliminateInRangeOperators(tree, options = {}) {
         let tree;
         if (valueType === "dateRange") {
             tree = makeBetween(lastPart, value1, value2, isProperty);
+        } else if (valueType === "relativeRange") {
+            tree = makeRelativeBetween(lastPart, value1, value2, isProperty);
         } else {
             const generateSmartDates =
                 "generateSmartDates" in options ? options.generateSmartDates : true;
