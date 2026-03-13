@@ -15,7 +15,7 @@ from odoo.tools.intervals import Intervals
 
 class MrpWorkorder(models.Model):
     _name = 'mrp.workorder'
-    _inherit = ['product.catalog.mixin']
+    _inherit = ['mail.thread', 'mail.activity.mixin', 'product.catalog.mixin']
     _description = 'Work Order'
     _order = 'date_start, sequence, id'
 
