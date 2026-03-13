@@ -499,7 +499,7 @@ class WebsiteSale(payment_portal.PaymentPortal):
         if products:
             grouped_pavs = request.env["product.attribute.value"]._read_group(
                 domain=[
-                    ("pav_attribute_line_ids.product_tmpl_id.id", "in", search_product.ids),
+                    ("pav_attribute_line_ids.product_tmpl_id", "in", search_product.ids),
                     ("attribute_id.visibility", "=", "visible"),
                 ],
                 groupby=["attribute_id"],
