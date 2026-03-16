@@ -49,6 +49,7 @@
                     </div>
                     <widget name="web_ribbon" title="Archived" bg_color="text-bg-danger" invisible="active"/>
                     <field name="id" invisible="True"/>
+<<<<<<< 0cda912ae1f9454f0d140971628c05145ec4511b
                     <group class="o_form_header_group flex-md-row-reverse">
                         <field
                             name="image_1920"
@@ -58,6 +59,31 @@
                         <group class="o_form_header_details flex-grow-1">
                             <h1 class="o_input_box" colspan="2">
                                 <field name="is_favorite" widget="boolean_favorite" nolabel="1" class="o_input_box_overlay_start"/>
+||||||| 55a58571fbfa6a6bb0edacd6f9676382cc23630b
+                    <field
+                        name="image_1920"
+                        widget="image"
+                        class="oe_avatar"
+                        options="{'convert_to_webp': True, 'preview_image': 'image_128'}"
+                    />
+                    <div class="oe_title">
+                        <label for="name" string="Product"/>
+                        <h1>
+                            <div class="d-flex">
+                                <field name="is_favorite" widget="boolean_favorite" class="me-2" nolabel="1"/>
+=======
+                    <field
+                        name="image_1920"
+                        widget="image"
+                        class="oe_avatar"
+                        options="{'convert_to_webp': True, 'preview_image': 'image_128', 'zoom': True}"
+                    />
+                    <div class="oe_title">
+                        <label for="name" string="Product"/>
+                        <h1>
+                            <div class="d-flex">
+                                <field name="is_favorite" widget="boolean_favorite" class="me-2" nolabel="1"/>
+>>>>>>> 55a12ba618489f61f4440713e4df21eebe285aa3
                                 <field class="text-break" name="name" options="{'line_breaks': False}" widget="text" placeholder="e.g. Cheese Burger"/>
                             </h1>
                             <div name="options" class="d-flex flex-column flex-md-row flex-wrap" colspan="2">
@@ -375,6 +401,7 @@
                         <field name="active" invisible="1"/>
                         <field name="id" invisible="1"/>
                         <field name="company_id" invisible="1"/>
+<<<<<<< 0cda912ae1f9454f0d140971628c05145ec4511b
                         <div class="o_form_header_group flex-md-row-reverse">
                             <field name="image_1920" widget="image" options="{'convert_to_webp': True,'preview_image': 'image_128'}"/>
                             <div class="o_form_header_details flex-grow-1">
@@ -387,6 +414,27 @@
                                     <button name="open_product_template" type="object" string="the product template." class="oe_link oe_link_product ps-0 ms-1 mb-1"/>
                                 </p>
                             </div>
+||||||| 55a58571fbfa6a6bb0edacd6f9676382cc23630b
+                        <field name="image_1920" widget="image" class="oe_avatar" options="{'convert_to_webp': True,'preview_image': 'image_128'}"/>
+                        <div class="oe_title">
+                            <label for="name" string="Product Name"/>
+                            <h1><field name="name" readonly="1" placeholder="e.g. Odoo Enterprise Subscription"/></h1>
+                            <field name="product_template_attribute_value_ids" widget="many2many_tags" readonly="1"/>
+                            <p>
+                                <span>All general settings about this product are managed on</span>
+                                <button name="open_product_template" type="object" string="the product template." class="oe_link oe_link_product ps-0 ms-1 mb-1"/>
+                            </p>
+=======
+                        <field name="image_1920" widget="image" class="oe_avatar" options="{'zoom': True, 'convert_to_webp': True, 'preview_image': 'image_128'}"/>
+                        <div class="oe_title">
+                            <label for="name" string="Product Name"/>
+                            <h1><field name="name" readonly="1" placeholder="e.g. Odoo Enterprise Subscription"/></h1>
+                            <field name="product_template_attribute_value_ids" widget="many2many_tags" readonly="1"/>
+                            <p>
+                                <span>All general settings about this product are managed on</span>
+                                <button name="open_product_template" type="object" string="the product template." class="oe_link oe_link_product ps-0 ms-1 mb-1"/>
+                            </p>
+>>>>>>> 55a12ba618489f61f4440713e4df21eebe285aa3
                         </div>
                         <group>
                             <group name="codes" string="Codes">
@@ -587,9 +635,17 @@
             <field name="arch" type="xml">
                 <form>
                     <sheet>
+<<<<<<< 0cda912ae1f9454f0d140971628c05145ec4511b
                         <group class="o_form_header_group flex-md-row-reverse">
                             <field name="image_1920" widget="image" nolabel="1" options="{'convert_to_webp': True,'preview_image': 'image_128'}"/>
                             <group name="name" class="o_form_header_details" col="2">
+||||||| 55a58571fbfa6a6bb0edacd6f9676382cc23630b
+                        <field name="image_1920" widget="image" class="oe_avatar" nolabel="1" options="{'convert_to_webp': True,'preview_image': 'image_128'}"/>
+                        <group name="name">
+=======
+                        <field name="image_1920" widget="image" class="oe_avatar" nolabel="1" options="{'zoom': True, 'convert_to_webp': True, 'preview_image': 'image_128'}"/>
+                        <group name="name">
+>>>>>>> 55a12ba618489f61f4440713e4df21eebe285aa3
                                 <field name="company_id" invisible="1"/>
                                 <field name="currency_id" invisible="1"/>
                                 <field name="cost_currency_id" invisible="1"/>

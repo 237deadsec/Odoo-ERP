@@ -205,6 +205,7 @@
         <field name="arch" type="xml">
             <form>
                 <sheet>
+<<<<<<< 0cda912ae1f9454f0d140971628c05145ec4511b
                     <group class="o_form_header_group flex-md-row-reverse">
                         <field name="image_1920" widget="image" nolabel="1" options="{'convert_to_webp': True,'preview_image': 'image_128'}"/>
                         <group name="name" class="o_form_header_details">
@@ -215,6 +216,29 @@
                             <field name="is_storable" invisible="type != 'consu'" widget="boolean_toggle"/>
                             <field name="tracking" invisible="type != 'consu' or not is_storable" groups="stock.group_production_lot"/>
                             <field name="list_price" widget="monetary"
+||||||| 55a58571fbfa6a6bb0edacd6f9676382cc23630b
+                    <field name="image_1920" widget="image" class="oe_avatar" nolabel="1" options="{'convert_to_webp': True,'preview_image': 'image_128'}"/>
+                    <group name="name">
+                            <field name="name" class="oe_inline" placeholder="e.g. Cheese Burger" string="Product Name"/>
+                            <field name="barcode" class="oe_inline" placeholder="e.g. 1234567890"/>
+                            <label for="is_storable" class="oe_inline" invisible="type != 'consu'"/>
+                            <div class="o_row w-100" invisible="type != 'consu'">
+                                <field name="is_storable"/>
+                                <field name="tracking" invisible="not is_storable" groups="stock.group_production_lot"/>
+                            </div>
+                            <field name="list_price" class="oe_inline" widget="monetary"
+=======
+                    <field name="image_1920" widget="image" class="oe_avatar" nolabel="1" options="{'zoom': True, 'convert_to_webp': True, 'preview_image': 'image_128'}"/>
+                    <group name="name">
+                            <field name="name" class="oe_inline" placeholder="e.g. Cheese Burger" string="Product Name"/>
+                            <field name="barcode" class="oe_inline" placeholder="e.g. 1234567890"/>
+                            <label for="is_storable" class="oe_inline" invisible="type != 'consu'"/>
+                            <div class="o_row w-100" invisible="type != 'consu'">
+                                <field name="is_storable"/>
+                                <field name="tracking" invisible="not is_storable" groups="stock.group_production_lot"/>
+                            </div>
+                            <field name="list_price" class="oe_inline" widget="monetary"
+>>>>>>> 55a12ba618489f61f4440713e4df21eebe285aa3
                                     options="{'currency_field': 'currency_id', 'field_digits': True}"/>
                             <label for="taxes_id"/>
                             <div name="tax_info" class="o_input_box">
