@@ -18,9 +18,19 @@ class TestUblExportBis3SelfbillingBE(TestUblBis3Common, TestUblCiiBECommon):
             'is_self_billing': True,
         })
 
+<<<<<<<< 3610d16ae47e53860e6e047b98de6a60733a5408:addons/account_edi_ubl_cii/tests/test_ubl_export_bis3_selfbilling_be.py
     @contextmanager
     def allow_sending_vendor_bills(self):
         old_get_move_constraints = self.env.registry['account.move.send']._get_move_constraints
+|||||||| be461dcd6fc4631dac6906f809111f8ceb78276a:addons/account_peppol_selfbilling/tests/test_ubl_bis3_selfbilling.py
+    def subfolder(self):
+        return ''
+========
+    @classmethod
+    def subfolders(cls):
+        subfolder_format, _subfolder_document, subfolder_country = super().subfolders()
+        return subfolder_format, 'self_invoice', subfolder_country
+>>>>>>>> 1dc35deee3881fc05d053bae3857b9fe832b86c8:addons/account_peppol_selfbilling/tests/test_ubl_import_bis3_self_billing_be.py
 
         def patched_get_move_constraints(self, move):
             constraints = old_get_move_constraints(self, move)
