@@ -24,6 +24,7 @@ import { router } from "@web/core/browser/router";
 import { getScrollingElement } from "@web/core/utils/scrolling";
 import { CreatePageMessage } from "./create_page_message";
 import { post } from "@web/core/network/http_service";
+import { deleteQueryParam } from "@website/utils/misc";
 
 const websiteSystrayRegistry = registry.category("website_systray");
 
@@ -115,12 +116,10 @@ export class WebsiteBuilderClientAction extends Component {
                 )}?path=${encodedPath}`;
                 this.websiteService.currentWebsiteId = websiteId;
             };
-            // If the path already contains ?draft_preview=1 (e.g. after a
-            // page reload or history navigation), restore the draft mode state
-            // so the toggle checkbox and subsequent navigations stay consistent.
-            const pathUrl = new URL(this.path, window.location.origin);
-            if (pathUrl.searchParams.has("draft_preview")) {
-                this.websiteService.isDraftMode = true;
+            // Restore the draft mode state, so it stays consistent after navigation.
+            if (await this.websiteService.getCanHaveDraftPreview()) {
+                const pathUrl = new URL(this.path, window.location.origin);
+                this.websiteService.isDraftPreview = pathUrl.searchParams.has("draft_preview");
             }
             const proms = [
                 this.websiteService.fetchWebsites(),
@@ -403,12 +402,6 @@ export class WebsiteBuilderClientAction extends Component {
             deleteQueryParam("edit_translations", this.websiteService.contentWindow, true);
         }
 
-        // If draft mode is off but the param is still in the URL (e.g. after
-        // the user toggled it off), remove it so normal arch is rendered.
-        if (!this.websiteService.isDraftMode && url.searchParams.has("draft_preview")) {
-            deleteQueryParam("draft_preview", this.websiteService.contentWindow, true);
-        }
-
         this.toggleIsMobile(this.websiteContext.isMobile);
         this.preparePublicRootReady();
         this.setupClickListener();
@@ -468,24 +461,22 @@ export class WebsiteBuilderClientAction extends Component {
                         url = new URL(href);
                     } else {
                         // This scenario triggers a navigation inside the iframe.
-                        // If draft mode is active, inject the param before the
-                        // browser navigates so the server always renders arch_draft
-                        if (this.websiteService.isDraftMode) {
-                            ev.preventDefault();
-                            const draftUrl = new URL(href);
-                            draftUrl.searchParams.set("draft_preview", "1");
-                            this.websiteService.websiteRootInstance = undefined;
-                            this.isNavigatingToAnotherPage = Promise.withResolvers();
-                            this.websiteContent.el.contentWindow.location.href =
-                                draftUrl.toString();
-                            return;
-                        }
                         if (
                             this.websiteContent.el.contentWindow.location.pathname !==
                             new URL(href).pathname
                         ) {
                             this.websiteService.websiteRootInstance = undefined;
                             this.isNavigatingToAnotherPage = Promise.withResolvers();
+                        }
+                        // If draft preview is active, inject the param before
+                        // the browser navigates
+                        if (this.websiteService.isDraftPreview) {
+                            ev.preventDefault();
+                            const draftUrl = new URL(href);
+                            draftUrl.searchParams.set("draft_preview", "1");
+                            this.websiteContent.el.contentWindow.location.href =
+                                draftUrl.toString();
+                            return;
                         }
                     }
                 }
@@ -765,16 +756,6 @@ export class WebsiteBuilderClientAction extends Component {
 
     get isMicrosoftEdge() {
         return isBrowserMicrosoftEdge();
-    }
-}
-
-function deleteQueryParam(param, target = window, adaptBrowserUrl = false) {
-    const url = new URL(target.location.href);
-    url.searchParams.delete(param);
-    // TODO: maybe to use in the action service
-    target.history.replaceState(target.history.state, null, url);
-    if (adaptBrowserUrl) {
-        deleteQueryParam(param);
     }
 }
 

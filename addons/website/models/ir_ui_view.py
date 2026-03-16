@@ -38,14 +38,10 @@ class IrUiView(models.Model):
     visibility_password = fields.Char(groups='base.group_system', copy=False)
     visibility_password_display = fields.Char(compute='_get_pwd', inverse='_set_pwd', groups='website.group_website_designer')
     arch_draft = fields.Text(string='Draft View Architecture')
-    active_draft = fields.Boolean(
+    active_draft = fields.Integer(
         string='Draft Active State',
-        default=False,
-        help="Stores the intended active state for this view in the draft mode.")
-    has_active_draft = fields.Boolean(
-        string='Has Draft Active State',
-        default=False,
-        help="True when active_draft has been explicitly set in draft mode and differs from active.")
+        default=-1,
+        help='Stores the active state for this view in the draft mode, equals to -1 if it\'s equal to the "live" field.')
 
     @api.depends('visibility_password')
     def _get_pwd(self):
@@ -350,7 +346,7 @@ class IrUiView(models.Model):
         if self.env.context.get('draft_preview'):
             # In draft preview, use active_draft when it has been explicitly set,
             # otherwise fall back to the live active value.
-            return views.filtered(lambda v: v.active_draft if v.has_active_draft else v.active)
+            return views.filtered(lambda v: v.active_draft if v.active_draft != -1 else v.active)
         return views.filtered('active')
 
     @api.model
@@ -416,14 +412,13 @@ class IrUiView(models.Model):
         return f"website_id asc, {super()._get_template_order()}"
 
     def _combine(self, hierarchy):
-        """ Override to use arch_draft as the base architecture when the
-        ``draft_preview`` context key is set. This applies to both the root
+        """ Override to use arch_draft as the base architecture when we have
+        ``draft_preview`` in the context. This applies to both the root
         view (if it has an arch_draft) and any child/inherited views.
         """
         if not self.env.context.get('draft_preview'):
             return super()._combine(hierarchy)
 
-        # Use arch_draft as the root arch if available
         combined_arch = etree.fromstring(self.arch_draft or self.arch)
         if self.env.context.get('inherit_branding'):
             combined_arch.attrib.update({
@@ -439,8 +434,6 @@ class IrUiView(models.Model):
             view = queue.popleft()
             if view == tree_cut_off_view:
                 break
-            # Prefer arch_draft for child views so that content saved in draft
-            # mode is correctly applied to the combined result.
             view_arch = view.arch_draft or view.arch or '<data/>'
             arch = etree.fromstring(view_arch)
             if view.env.context.get('inherit_branding'):
@@ -455,7 +448,6 @@ class IrUiView(models.Model):
                     queue.appendleft(child_view)
 
         return combined_arch
-
 
     def _get_cached_visibility(self):
         info = self._get_cached_template_info(self.id, _view=self)
@@ -543,7 +535,7 @@ class IrUiView(models.Model):
         return arch.xpath('//*[hasclass("oe_structure")][contains(@id, "oe_structure")]')
 
     @api.model
-    def save_embedded_field(self, el):
+    def save_embedded_field(self, el, draft=False):
         Model = self.env[el.get('data-oe-model')]
         field = el.get('data-oe-field')
 
@@ -554,14 +546,25 @@ class IrUiView(models.Model):
             value = converter.from_html(Model, Model._fields[field], el)
             if value is not None:
                 # TODO: batch writes?
-                record = Model.browse(int(el.get('data-oe-id')))
-                if not self.env.context.get('lang') and self.get_default_lang_code():
-                    record.with_context(lang=self.get_default_lang_code()).write({field: value})
+                res_id = int(el.get('data-oe-id'))
+                if draft:
+                    website_id = self.env['website'].get_current_website().id
+                    page_url = self.env['website.draft.field']._page_url_from_request(request)
+                    draft_record = self.env['website.draft.field']._get_or_create(
+                        website_id, Model._name, res_id, page_url=page_url,
+                    )
+                    values = dict(draft_record.values or {})
+                    values[field] = value
+                    draft_record.write({'values': values})
                 else:
-                    record.write({field: value})
+                    record = Model.browse(res_id)
+                    if not self.env.context.get('lang') and self.get_default_lang_code():
+                        record.with_context(lang=self.get_default_lang_code()).write({field: value})
+                    else:
+                        record.write({field: value})
 
-                if callable(Model._fields[field].translate):
-                    self._copy_custom_snippet_translations(record, field)
+                    if callable(Model._fields[field].translate):
+                        self._copy_custom_snippet_translations(record, field)
 
         except (ValueError, TypeError):
             raise ValidationError(_(
@@ -730,17 +733,17 @@ class IrUiView(models.Model):
 
         if xpath is None:
             # value is an embedded field on its own, not a view section
-            self.save_embedded_field(arch_section)
+            self.save_embedded_field(arch_section, draft)
             return
 
         for el in self.extract_embedded_fields(arch_section):
-            self.save_embedded_field(el)
+            self.save_embedded_field(el, draft)
 
             # transform embedded field back to t-field
             el.getparent().replace(el, self.to_field_ref(el))
 
         for el in self.extract_oe_structures(arch_section):
-            if self.save_oe_structure(el, draft=draft):
+            if self.save_oe_structure(el, draft):
                 # empty oe_structure in parent view
                 empty = self.to_empty_oe_structure(el)
                 if el == arch_section:
@@ -759,26 +762,38 @@ class IrUiView(models.Model):
 
     def set_active_draft(self, enable):
         """ Store the intended active state for draft mode without touching the
-        live ``active`` field. Called by ``theme_customize_data`` when draft=True.
+        live ``active`` field.
 
         :param bool enable: True to mark views as active in draft, False to mark
-        them as inactive in draft.
+            them as inactive in draft.
         """
         for record in self:
-            if record.active == enable and record.has_active_draft:
-                record.write({'has_active_draft': False})
-            else:
-                record.write({'active_draft': enable, 'has_active_draft': True})
+            record.write({'active_draft': int(enable)})
 
-    def apply_active_draft(self):
-        """ Publish the draft active state: copy ``active_draft`` → ``active``
-        and clear the draft flags. Called when the user publishes their draft.
-        """
-        for view in self.filtered('has_active_draft'):
+    def publish_draft(self):
+        """Publishes the draft"""
+        for view in self.filtered(lambda x: x.arch_draft and x.arch_draft != x.arch):
             view.write({
-                'active': view.active_draft,
-                'active_draft': False,
-                'has_active_draft': False,
+                'arch': view.arch_draft,
+                'arch_draft': '',
+            })
+
+        for view in self.filtered(lambda x: x.active_draft != -1):
+            view.write({
+                'active': bool(view.active_draft),
+                'active_draft': -1,
+            })
+
+    def delete_draft(self):
+        """Deletes the draft"""
+        for view in self.filtered(lambda x: x.arch_draft and x.arch_draft != x.arch):
+            view.write({
+                'arch_draft': '',
+            })
+
+        for view in self.filtered(lambda x: x.active_draft != -1):
+            view.write({
+                'active_draft': -1,
             })
 
     @api.model

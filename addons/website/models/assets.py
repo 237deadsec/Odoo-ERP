@@ -38,7 +38,7 @@ class WebsiteAssets(models.AbstractModel):
         self._get_custom_asset(custom_url).unlink()
 
     @api.model
-    def save_asset(self, url, bundle, content, file_type, draft=False):
+    def save_asset(self, url, bundle, content, file_type, draft=False, is_content_encoded=False):
         """
         Customize the content of a given asset (scss / js).
 
@@ -59,8 +59,10 @@ class WebsiteAssets(models.AbstractModel):
             draft (bool): whether it's a draft mode or not
         """
         custom_url = self._make_custom_asset_url(url, bundle, draft)
-        raw = (content or "\n").encode("utf-8")
-
+        if is_content_encoded:
+            raw = content
+        else:
+            raw = (content or "\n").encode("utf-8")
         # Check if the file to save had already been modified
         custom_attachment = self._get_custom_attachment(custom_url)
         if custom_attachment:
@@ -376,3 +378,57 @@ class WebsiteAssets(models.AbstractModel):
         website = self.env['website'].get_current_website()
         values['website_id'] = website.id
         return values
+
+    @api.model
+    def publish_draft(self):
+        """Publish all draft asset customizations for the current website."""
+        website = self.env['website'].get_current_website()
+
+        draft_attachments = self.env['ir.attachment'].search([
+            ('url', 'like', '/_custom_draft/'),
+            ('website_id', '=', website.id),
+        ])
+        for attach in draft_attachments:
+            custom_url = attach.url.split('/')
+            bundle, url = custom_url[2], '/' + '/'.join(custom_url[3:])
+            file_content = self._get_content_from_url(attach.url)
+            self.save_asset(
+                url, bundle,
+                file_content,
+                url.split('.')[-1],
+                is_content_encoded=True,
+            )
+        draft_attachments.unlink()
+        self.env['ir.asset'].with_context(active_test=False).search([
+            ('path', 'like', '/_custom_draft/'),
+            ('website_id', '=', website.id),
+        ]).unlink()
+
+        pending_assets = self.env['ir.asset'].with_context(active_test=False).search([
+            ('website_id', '=', website.id),
+            ('active_draft', '!=', -1),
+        ])
+        pending_assets.apply_active_draft()
+
+        self.env.registry.clear_cache('assets')
+
+    @api.model
+    def delete_draft(self):
+        """Deletes all draft asset customizations for the current website."""
+        website = self.env['website'].get_current_website()
+
+        self.env['ir.attachment'].search([
+            ('url', 'like', '/_custom_draft/'),
+            ('website_id', '=', website.id),
+        ]).unlink()
+        self.env['ir.asset'].with_context(active_test=False).search([
+            ('path', 'like', '/_custom_draft/'),
+            ('website_id', '=', website.id),
+        ]).unlink()
+
+        self.env['ir.asset'].with_context(active_test=False).search([
+            ('website_id', '=', website.id),
+            ('active_draft', '!=', -1),
+        ]).delete_active_draft()
+
+        self.env.registry.clear_cache('assets')
