@@ -319,7 +319,29 @@ export const WebsiteSale = publicWidget.Widget.extend(VariantMixin, cartHandlerM
         // Zoom on click
         if (salePage.dataset.ecomZoomClick) {
             // In this case we want all the images not just the ones that are "zoomables"
-            const images = salePage.querySelectorAll(".product_detail_img");
+            let images = [];
+            const gridColumns = salePage.querySelectorAll(".o_wsale_product_page_grid_column");
+            if (gridColumns.length) {
+                // Collect images column by column, but in a row-major order to
+                // maintain the visual sequence of the product page grid
+                const maxImages = parseInt(
+                    salePage.querySelector(".o_wsale_product_images").dataset.imageAmount
+                );
+                const numCols = gridColumns.length;
+                const columnsImages = Array.from(gridColumns, col =>
+                    col.querySelectorAll(".product_detail_img")
+                );
+
+                for (let i = 0; i < maxImages; i++) {
+                    const colIndex = i % numCols;
+                    const rowIndex = Math.floor(i / numCols);
+                    if (rowIndex < columnsImages[colIndex].length) {
+                        images.push(columnsImages[colIndex][rowIndex]);
+                    }
+                }
+            } else {
+                images = Array.from(salePage.querySelectorAll(".product_detail_img"));
+            }
             for (const image of images ) {
                 const handler = () => {
                     if (salePage.dataset.ecomZoomAuto) {
