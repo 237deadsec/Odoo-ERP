@@ -141,7 +141,7 @@ class ProductProduct(models.Model):
     )
 
     base_unit_count = fields.Float(
-        string="Base Unit Count",
+        string="Reference Unit",
         help="Display base unit price. Set to 0 to hide it for this product.",
         required=True,
         default=1,
@@ -1242,3 +1242,11 @@ class ProductProduct(models.Model):
         """ Hook to handle an UoM modification. Avoid recomputation and just replace the
         many2one field on the impacted models."""
         return True
+
+    def _has_multiple_uoms(self):
+        self.ensure_one()
+        return self.product_tmpl_id._has_multiple_uoms()
+
+    def _get_available_uoms(self):
+        self.ensure_one()
+        return self.product_tmpl_id._get_available_uoms()
