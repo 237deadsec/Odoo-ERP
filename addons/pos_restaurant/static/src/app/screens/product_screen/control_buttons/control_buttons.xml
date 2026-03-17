@@ -21,7 +21,7 @@
             </t>
             <t t-if="this.pos.config.module_pos_restaurant">
                 <button t-att-class="this.buttonClass"
-                    t-att-disabled="this.pos.getOrder()?.getOrderlines()?.reduce((sum, line) => sum + line.qty, 0) lt 2"
+                    t-att-disabled="this.pos.getOrder()?.getOrderlines()?.filter((line) => line.isGlobalDiscountApplicable()).reduce((sum, line) => sum + line.qty, 0) lt 2"
                     t-on-click="this.openSplitPage">
                     <i class="fa fa-files-o me-1"/>Split
                 </button>
