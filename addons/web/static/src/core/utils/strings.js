@@ -245,6 +245,7 @@ export function uuid() {
     }
     return id;
 }
+
 /**
  * Generates a string ID.
  *

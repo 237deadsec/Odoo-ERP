@@ -81,6 +81,30 @@ test("two caches, read (2)", async () => {
     await ensureDbIsAbsent();
 });
 
+test("multiread/multiwrite", async () => {
+    onError(() => deleteCacheDB());
+    await ensureDbIsAbsent();
+
+    const indexedDB = new IndexedDB(CACHE_NAME, 1);
+
+    expect(await indexedDB.read("mytable", ["test", "test2"])).toEqual([
+        { key: "test", value: undefined },
+        { key: "test2", value: undefined },
+    ]);
+
+    await indexedDB.write("mytable", [
+        { key: "test", value: "value for 'test'" },
+        { key: "test2", value: "value for 'test2'" },
+    ]);
+    expect(await indexedDB.read("mytable", ["test", "test2"])).toEqual([
+        { key: "test", value: "value for 'test'" },
+        { key: "test2", value: "value for 'test2'" },
+    ]);
+
+    await indexedDB.deleteDatabase();
+    await ensureDbIsAbsent();
+});
+
 test("one cache, invalidate", async () => {
     onError(() => deleteCacheDB());
     await ensureDbIsAbsent();
@@ -118,6 +142,32 @@ test("one cache, invalidate multi-tables", async () => {
     expect(await indexedDB.read("mytable2", "test2")).toBe("value for 'test2'");
 
     await indexedDB.invalidate(["mytable", "mytable2"]);
+    expect(await indexedDB.read("mytable", "test")).toBe(undefined);
+    expect(await indexedDB.read("mytable", "test2")).toBe(undefined);
+    expect(await indexedDB.read("mytable2", "test")).toBe(undefined);
+    expect(await indexedDB.read("mytable2", "test2")).toBe(undefined);
+
+    await indexedDB.deleteDatabase();
+    await ensureDbIsAbsent();
+});
+
+test("invalidate multi-tables regex", async () => {
+    onError(() => deleteCacheDB());
+    await ensureDbIsAbsent();
+
+    const indexedDB = new IndexedDB(CACHE_NAME, 1);
+
+    // populate the table
+    await indexedDB.write("mytable", "test", "value for 'test'");
+    await indexedDB.write("mytable", "test2", "value for 'test2'");
+    await indexedDB.write("mytable2", "test", "value for 'test'");
+    await indexedDB.write("mytable2", "test2", "value for 'test2'");
+    expect(await indexedDB.read("mytable", "test")).toBe("value for 'test'");
+    expect(await indexedDB.read("mytable", "test2")).toBe("value for 'test2'");
+    expect(await indexedDB.read("mytable2", "test")).toBe("value for 'test'");
+    expect(await indexedDB.read("mytable2", "test2")).toBe("value for 'test2'");
+
+    await indexedDB.invalidate([/^mytable/]);
     expect(await indexedDB.read("mytable", "test")).toBe(undefined);
     expect(await indexedDB.read("mytable", "test2")).toBe(undefined);
     expect(await indexedDB.read("mytable2", "test")).toBe(undefined);
