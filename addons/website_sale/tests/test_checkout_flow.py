@@ -176,29 +176,24 @@ class TestCheckoutFlow(WebsiteSaleCommon, PaymentCommon, HttpCase):
         self.authenticate(None, None)
         self.update_session(**{CART_SESSION_CACHE_KEY: self.cart.id})
 
+        def patch_check(method):
+            return patch.object(
+                self.env.registry["website.checkout.step"], method, return_value=None
+            )
+
         with (
-            patch(
-                "odoo.addons.website_sale.controllers.main.WebsiteSale._check_post_shop_cart_step",
-                return_value=None,
-            ) as check_post_shop_cart_step,
-            patch(
-                "odoo.addons.website_sale.controllers.main.WebsiteSale._check_post_shop_address_step",
-                return_value=None,
-            ) as check_post_shop_address_step,
-            patch(
-                "odoo.addons.website_sale.controllers.main.WebsiteSale._check_post_shop_checkout_step",
-                return_value=None,
-            ) as check_post_shop_checkout_step,
+            patch_check("_check_shop_cart_completion") as check_shop_cart_completion,
+            patch_check("_check_shop_address_completion") as check_shop_address_completion,
+            patch_check("_check_shop_checkout_completion") as check_shop_checkout_completion,
         ):
             self.url_open("/shop/payment")
 
-            check_post_shop_cart_step.assert_called_once()
-            check_post_shop_address_step.assert_called_once()
-            check_post_shop_checkout_step.assert_called_once()
-            self.assertEqual(
-                check_post_shop_checkout_step.call_args[1],
-                {},
-                "block_on_price_change should not be truthy when loading the payment page",
+            check_shop_cart_completion.assert_called_once()
+            check_shop_address_completion.assert_called_once()
+            check_shop_checkout_completion.assert_called_once()
+            self.assertFalse(
+                check_shop_checkout_completion.call_args[1].get("block_on_price_change"),
+                msg="price changes should not be blocking when loading the payment page",
             )
 
             self.make_jsonrpc_request(
@@ -214,13 +209,12 @@ class TestCheckoutFlow(WebsiteSaleCommon, PaymentCommon, HttpCase):
                 },
             )
 
-            self.assertEqual(check_post_shop_cart_step.call_count, 2)
-            self.assertEqual(check_post_shop_address_step.call_count, 2)
-            self.assertEqual(check_post_shop_checkout_step.call_count, 2)
-            self.assertEqual(
-                check_post_shop_checkout_step.call_args[1],
-                {"block_on_price_change": True},
-                "price changes should be blocking when starting the payment",
+            self.assertEqual(check_shop_cart_completion.call_count, 2)
+            self.assertEqual(check_shop_address_completion.call_count, 2)
+            self.assertEqual(check_shop_checkout_completion.call_count, 2)
+            self.assertTrue(
+                check_shop_checkout_completion.call_args[1].get("block_on_price_change"),
+                msg="price changes should be blocking when starting the payment",
             )
 
     def test_redirect_on_price_change_on_payment(self):

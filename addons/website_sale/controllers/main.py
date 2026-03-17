@@ -1104,7 +1104,7 @@ class WebsiteSale(payment_portal.PaymentPortal):
         try_skip_step = str2bool(try_skip_step or "false")
         order_sudo = request.cart
 
-        if redirect := self.env["website.checkout.step"]._validate_checkout_progress(
+        if redirect := self.env["website.checkout.step"].validate_checkout_progress(
             "/shop/checkout", order_sudo
         ):
             return request.redirect(redirect)
@@ -1126,7 +1126,7 @@ class WebsiteSale(payment_portal.PaymentPortal):
                 ):
                     order_sudo._set_delivery_method(delivery_method, rate=rate)
 
-        checkout_page_values.update(request.website._get_checkout_step_values())
+        checkout_page_values.update(request.website._get_checkout_step_values("/shop/checkout"))
         if try_skip_step and can_skip_delivery:
             return request.redirect(checkout_page_values["next_website_checkout_step_href"])
 
@@ -1148,7 +1148,7 @@ class WebsiteSale(payment_portal.PaymentPortal):
                 order_sudo.partner_shipping_id == order_sudo.partner_invoice_id
             ),
             "only_services": order_sudo.only_services,
-            **self._prepare_address_data(partner_sudo, **kwargs),
+            **self._prepare_address_data(partner_sudo, order_sudo=order_sudo, **kwargs),
             "address_url": "/shop/address",
         }
 
@@ -1175,8 +1175,8 @@ class WebsiteSale(payment_portal.PaymentPortal):
         use_delivery_as_billing = str2bool(use_delivery_as_billing or "false")
         order_sudo = request.cart
 
-        if redirect := self.env["website.checkout.step"]._validate_checkout_progress(
-            "shop/address", order_sudo
+        if redirect := self.env["website.checkout.step"].validate_checkout_progress(
+            "/shop/address", order_sudo
         ):
             return request.redirect(redirect)
 
@@ -1199,7 +1199,7 @@ class WebsiteSale(payment_portal.PaymentPortal):
             use_delivery_as_billing=use_delivery_as_billing,
             **query_params,
         )
-        address_form_values.update(request.website._get_checkout_step_values())
+        address_form_values.update(request.website._get_checkout_step_values("/shop/address"))
         return request.render("website_sale.address", address_form_values)
 
     def _prepare_address_form_values(self, *args, callback="", order_sudo=False, **kwargs):
@@ -1278,15 +1278,15 @@ class WebsiteSale(payment_portal.PaymentPortal):
         :return: A JSON-encoded feedback, with either the success URL or an error message.
         :rtype: str
         """
+        order_sudo = request.cart
         redirect_dict = {}
-
-        if redirect := self.env["website.checkout.step"]._validate_checkout_progress(
-            "shop/address", request.cart
+        if redirect := self.env["website.checkout.step"].validate_checkout_progress(
+            "/shop/address", order_sudo
         ):
             # Delay the redirection to save the address update
             redirect_dict["redirectUrl"] = redirect
 
-        if not (order_sudo := request.cart):
+        if redirect == SHOP_PATH:
             return request.make_json_response(redirect_dict)  # Cart was reset during validation
 
         # Retrieve the partner whose address to update, if any, and its address type.
@@ -1339,13 +1339,6 @@ class WebsiteSale(payment_portal.PaymentPortal):
             return request.make_json_response(redirect_dict)
 
         return json.dumps(feedback_dict)
-
-        # TODO LIPI: move to res.partner model
-
-    def _needs_address(self, **kwargs):
-        if cart := kwargs.get("order_sudo") or request.cart:
-            return cart._needs_customer_address()
-        return super()._needs_address(**kwargs)
 
     def _prepare_address_update(self, order_sudo, partner_id=None, address_type=None):
         """Find the partner whose address to update and return it along with its address type.
@@ -1616,7 +1609,7 @@ class WebsiteSale(payment_portal.PaymentPortal):
             return request.redirect("/shop/payment")
 
         order_sudo = request.cart
-        if redirect := self.env["website.checkout.step"]._validate_checkout_progress(
+        if redirect := self.env["website.checkout.step"].validate_checkout_progress(
             "/shop/extra_info", order_sudo
         ):
             return request.redirect(redirect)
@@ -1629,7 +1622,7 @@ class WebsiteSale(payment_portal.PaymentPortal):
             "order": order_sudo,
         }
 
-        values.update(request.website._get_checkout_step_values())
+        values.update(request.website._get_checkout_step_values("/shop/extra_info"))
 
         return request.render("website_sale.extra_info", values)
 
@@ -1643,7 +1636,7 @@ class WebsiteSale(payment_portal.PaymentPortal):
             "partner": order.partner_invoice_id,
             "order": order,
             "only_services": order.only_services,
-            **request.website._get_checkout_step_values(),
+            **request.website._get_checkout_step_values("/shop/payment"),
         }
         payment_form_values = {
             **sale_portal.CustomerPortal._get_payment_values(
@@ -1676,7 +1669,7 @@ class WebsiteSale(payment_portal.PaymentPortal):
            did go to a payment.provider website but closed the tab without
            paying / canceling.
         """
-        if redirect := self.env["website.checkout.step"]._validate_checkout_progress(
+        if redirect := self.env["website.checkout.step"].validate_checkout_progress(
             "/shop/payment", request.cart
         ):
             return request.redirect(redirect)
@@ -1712,7 +1705,7 @@ class WebsiteSale(payment_portal.PaymentPortal):
         if not order_sudo.amount_total and not tx_sudo and order_sudo.state == "draft":
             # Customer didn't go though /shop/payment/transaction since there is nothing to pay,
             # confirm the order if it is valid.
-            if redirect := self.env["website.checkout.step"]._validate_checkout_progress(
+            if redirect := self.env["website.checkout.step"].validate_checkout_progress(
                 "/shop/payment", order_sudo, block_on_price_change=True
             ):
                 return request.redirect(redirect)
