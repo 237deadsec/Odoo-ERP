@@ -9,9 +9,14 @@
  * @hash fe21b4574
 =======
  * @version 19.3.0-alpha.3
+<<<<<<< HEAD
  * @date 2026-03-17T15:04:07.764Z
  * @hash 1d37ce590
 >>>>>>> 0e6dc5c52bad ([IMP] update spreadsheet)
+=======
+ * @date 2026-03-18T13:51:26.966Z
+ * @hash 12c81872b
+>>>>>>> f50b50d1df4d ([IMP] update spreadsheet)
  */
 odoo.define('@spreadsheet/o_spreadsheet/o_spreadsheet', ['@odoo/owl'], function (require) {
 'use strict';
@@ -94025,9 +94030,14 @@ __info__.date = "2026-03-20T12:51:55.528Z";
 __info__.hash = "fe21b4574";
 =======
 __info__.version = "19.3.0-alpha.3";
+<<<<<<< HEAD
 __info__.date = "2026-03-17T15:04:07.764Z";
 __info__.hash = "1d37ce590";
 >>>>>>> 0e6dc5c52bad ([IMP] update spreadsheet)
+=======
+__info__.date = "2026-03-18T13:51:26.966Z";
+__info__.hash = "12c81872b";
+>>>>>>> f50b50d1df4d ([IMP] update spreadsheet)
 //# sourceMappingURL=o_spreadsheet.esm.js.map
 return __exports;
 });

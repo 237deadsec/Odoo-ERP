@@ -8,9 +8,14 @@
  * @hash fe21b4574
 =======
  * @version 19.3.0-alpha.3
+<<<<<<< HEAD
  * @date 2026-03-17T15:04:16.811Z
  * @hash 1d37ce590
 >>>>>>> 0e6dc5c52bad ([IMP] update spreadsheet)
+=======
+ * @date 2026-03-18T13:51:34.784Z
+ * @hash 12c81872b
+>>>>>>> f50b50d1df4d ([IMP] update spreadsheet)
  */
 :root {
   --os-gray-100: light-dark(#f9fafb, #1b1d26);

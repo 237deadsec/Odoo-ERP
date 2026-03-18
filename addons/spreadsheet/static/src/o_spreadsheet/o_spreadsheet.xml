@@ -7,9 +7,14 @@
  @hash fe21b4574
 =======
  @version 19.3.0-alpha.3
+<<<<<<< HEAD
  @date 2026-03-17T15:04:16.141Z
  @hash 1d37ce590
 >>>>>>> 0e6dc5c52bad ([IMP] update spreadsheet)
+=======
+ @date 2026-03-18T13:51:34.216Z
+ @hash 12c81872b
+>>>>>>> f50b50d1df4d ([IMP] update spreadsheet)
 -->
 <odoo>
   <t t-name="o-spreadsheet-ValidationMessages">
