@@ -6,7 +6,7 @@ from ast import literal_eval
 from odoo import _, api, fields, models, tools
 from odoo.exceptions import ValidationError, UserError
 from odoo.fields import Domain
-from odoo.tools import BinaryBytes
+from odoo.tools import BinaryBytes, email_normalize
 from odoo.tools.safe_eval import safe_eval, time
 
 _logger = logging.getLogger(__name__)
@@ -406,7 +406,8 @@ class MailTemplate(models.Model):
     def _generate_template_recipients(self, res_ids, render_fields,
                                       allow_suggested=False,
                                       find_or_create_partners=False,
-                                      render_results=None):
+                                      render_results=None,
+                                      handle_partner_cc=False):
         """ Render recipients of the template 'self', returning values for records
         given by 'res_ids'. Default values can be generated instead of the template
         values if requested by template (see 'use_default_to' field). Email fields
@@ -430,6 +431,8 @@ class MailTemplate(models.Model):
           (calling ``find_or_create`` on partner model);
         :param dict render_results: res_ids-based dictionary of render values.
           For each res_id, a dict of values based on render_fields is given;
+        :param bool handle_partner_cc: if set, email_cc are turned into partner_cc_ids
+          instead of being added to partner_ids (find_or_create_partners must be set);
 
         :return: updated (or new) render_results. It holds a 'partner_ids' key
           holding partners given by ``_message_get_default_recipients`` and/or
@@ -477,20 +480,29 @@ class MailTemplate(models.Model):
         if find_or_create_partners:
             email_to_res_ids = {}
             records_emails = {}
+            emails_cc_by_res_id = {}
             for record in Model.browse(res_ids):
                 record_values = render_results.setdefault(record.id, {})
-                mails = tools.email_split(record_values.pop('email_to', '')) + \
-                        tools.email_split(record_values.pop('email_cc', ''))
+                emails_cc = tools.email_split(record_values.pop('email_cc', ''))
+                mails = tools.email_split(record_values.pop('email_to', '')) + emails_cc
                 records_emails[record] = mails
                 for mail in mails:
                     email_to_res_ids.setdefault(mail, []).append(record.id)
+                if handle_partner_cc:
+                    emails_cc_by_res_id[record.id] = {email_normalize(e) for e in emails_cc}
 
             if hasattr(Model, '_partner_find_from_emails'):
                 records_partners = Model.browse(res_ids)._partner_find_from_emails(records_emails)
             else:
                 records_partners = self.env['mail.thread']._partner_find_from_emails(records_emails)
             for res_id, partners in records_partners.items():
-                render_results[res_id].setdefault('partner_ids', []).extend(partners.ids)
+                if handle_partner_cc:
+                    emails_cc = emails_cc_by_res_id[res_id]
+                    partners_cc = partners.filtered(lambda p: email_normalize(p.email) in emails_cc)
+                    render_results[res_id].setdefault('partner_cc_ids', []).extend(partners_cc.ids)
+                    render_results[res_id].setdefault('partner_ids', []).extend((partners - partners_cc).ids)
+                else:
+                    render_results[res_id].setdefault('partner_ids', []).extend(partners.ids)
 
         # update 'partner_to' rendered value to 'partner_ids'
         all_partner_to = {
@@ -566,7 +578,8 @@ class MailTemplate(models.Model):
 
     def _generate_template(self, res_ids, render_fields,
                            recipients_allow_suggested=False,
-                           find_or_create_partners=False):
+                           find_or_create_partners=False,
+                           handle_partner_cc=False):
         """ Render values from template 'self' on records given by 'res_ids'.
         Those values are generally used to create a mail.mail or a mail.message.
         Model of records is the one defined on template.
@@ -579,6 +592,8 @@ class MailTemplate(models.Model):
           recipients, include suggested recipients in addition to minimal
           defaults;
         :param boolean find_or_create_partners: transform emails into partners
+          (see ``_generate_template_recipients``);
+        :param boolean handle_partner_cc: turn email_cc as partner_cc_ids
           (see ``_generate_template_recipients``);
 
         :returns: a dict of (res_ids, values) where values contains all rendered
@@ -624,7 +639,8 @@ class MailTemplate(models.Model):
                     template_res_ids, render_fields_set,
                     render_results=render_results,
                     allow_suggested=recipients_allow_suggested,
-                    find_or_create_partners=find_or_create_partners
+                    find_or_create_partners=find_or_create_partners,
+                    handle_partner_cc=handle_partner_cc,
                 )
 
             # render scheduled_date
