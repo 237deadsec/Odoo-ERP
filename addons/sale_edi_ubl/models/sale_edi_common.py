@@ -69,12 +69,16 @@ class SaleEdiCommon(models.AbstractModel):
                 order, line_values, 'sale',
             )
             logs += tax_logs
-            lines_values += self._retrieve_line_charges(order, line_values, line_values['tax_id'])
             if not line_values['product_uom']:
                 line_values.pop('product_uom')  # if no uom, pop it so it's inferred from the product_id
             if line_values.get('discount'):  # Exclude discounts
                 line_values.pop('discount')
+
+            line_charges = self._retrieve_line_charges(order, line_values, line_values['tax_id'])
+            if not line_values['price_subtotal'] and not line_charges:
+                continue
             lines_values.append(line_values)
+            lines_values += line_charges
 
         return lines_values, logs
 
