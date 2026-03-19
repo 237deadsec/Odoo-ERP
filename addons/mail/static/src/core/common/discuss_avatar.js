@@ -1,4 +1,4 @@
-import { ImStatus } from "@mail/core/common/im_status";
+import { hasDisplayableImStatus, ImStatus } from "@mail/core/common/im_status";
 import { ThreadIcon } from "@mail/core/common/thread_icon";
 
 import { Component } from "@odoo/owl";
@@ -53,12 +53,23 @@ export class DiscussAvatar extends Component {
 
     get showIcon() {
         if (this.channel) {
+            if (this.channel.channel_type === "chat") {
+                return Boolean(
+                    this.channel.correspondent &&
+                        ((this.props.typing && this.channel.correspondent.isTyping) ||
+                            hasDisplayableImStatus({ member: this.channel.correspondent }))
+                );
+            }
             return this.channel.showThreadIcon({ ignoreTyping: !this.props.typing });
         }
-        if (this.props.member || this.persona) {
-            return true;
-        }
-        return false;
+        return Boolean(
+            (this.props.typing && this.props.member?.isTyping) ||
+                hasDisplayableImStatus({
+                    member: this.props.member,
+                    persona: this.props.persona,
+                    user: this.props.user,
+                })
+        );
     }
 
     get user() {
