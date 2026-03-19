@@ -41,7 +41,7 @@ class GoogleEvent(abc.Set):
     def __add__(self, other):
         if not isinstance(other, GoogleEvent):
             raise TypeError("Both instances must be of type GoogleEvent.")
-        # Fast path for empty sets.
+        # Fast path for empty sets, as event sets are immutable.
         if not self:
             return other
         if not other:

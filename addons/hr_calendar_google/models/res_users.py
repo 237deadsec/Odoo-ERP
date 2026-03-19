@@ -21,7 +21,16 @@ class User(models.Model):
         service = GoogleCalendarService(self.env['google.service'].with_user(user))
         with google_calendar_token(user) as token:
             try:
-                return service.fetch_working_location_events(token=token, start=week_start, end=week_end)
+                events, _, _ = service.get_events(
+                    token=token,
+                    search_params={
+                        'timeMin': week_start.isoformat() + 'Z',
+                        'timeMax': week_end.isoformat() + 'Z',
+                        'eventTypes': ['workingLocation'],
+                        'singleEvents': True,
+                    }
+                )
+                return events
             except requests.HTTPError as e:
                 _logger.error("Error syncing working locations: %s", e.response.content)
                 return []
