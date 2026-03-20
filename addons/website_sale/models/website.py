@@ -1011,22 +1011,18 @@ class Website(models.Model):
             .search(self._get_allowed_steps_domain(), order="sequence")
         )
 
-    def _get_checkout_step_values(self):
-        def rewrite(path):
-            return self.env["ir.http"].url_rewrite(path)[0]
-
-        href = rewrite(request.httprequest.path)
-        # /shop/address is associated with the delivery step
-        if href == rewrite("/shop/address"):
-            href = rewrite("/shop/checkout")
-
+    # TODO LIPI: pass step href every where
+    def _get_checkout_step_values(self, request_href):
         allowed_steps_domain = self._get_allowed_steps_domain()
-        current_step = request.env["website.checkout.step"].sudo()
-        for step in current_step.search(allowed_steps_domain):
-            if rewrite(step.step_href) == href:
-                current_step = step
-                href = step.step_href
-                break
+
+        current_step_href = request_href
+        if request_href == "/shop/address":
+            current_step_href = "/shop/checkout"
+
+        current_step = self._get_checkout_step(current_step_href).filtered_domain(
+            allowed_steps_domain
+        )
+
         next_step = current_step._get_next_checkout_step(allowed_steps_domain)
         previous_step = current_step._get_previous_checkout_step(allowed_steps_domain)
 
@@ -1035,11 +1031,11 @@ class Website(models.Model):
         if next_step.step_href == "/shop/checkout":
             next_href = "/shop/checkout?try_skip_step=true"
         # redirect handled by '/shop/address/submit' route when all values are properly filled
-        if request.httprequest.path == rewrite("/shop/address"):
+        if request_href == "/shop/address":
             next_href = False
 
         return {
-            "current_website_checkout_step_href": href,
+            "current_website_checkout_step_href": current_step.step_href,
             "previous_website_checkout_step": previous_step,
             "next_website_checkout_step": next_step,
             "next_website_checkout_step_href": next_href,
