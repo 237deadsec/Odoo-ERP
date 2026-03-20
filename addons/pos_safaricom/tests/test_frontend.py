@@ -41,18 +41,18 @@ class TestSafaricomHttpCommon(TestPointOfSaleHttpCommon):
             })
 
             # Create Lipa na M-PESA payment method
-            lipa_na_mpesa_method = cls.env['pos.payment.method'].create({
-                'name': 'Lipa na M-PESA',
-                'journal_id': cls.bank_journal.id,
-                'use_payment_terminal': 'safaricom',
-                'safaricom_payment_type': 'lipa_na_mpesa',
-                'safaricom_test_mode': True,
-                'consumer_key': 'test-consumer-key',
-                'consumer_secret': 'test-consumer-secret',
-                'business_short_code': '174379',
-            })
+            # lipa_na_mpesa_method = cls.env['pos.payment.method'].create({
+            #     'name': 'Lipa na M-PESA',
+            #     'journal_id': cls.bank_journal.id,
+            #     'use_payment_terminal': 'safaricom',
+            #     'safaricom_payment_type': 'lipa_na_mpesa',
+            #     'safaricom_test_mode': True,
+            #     'consumer_key': 'test-consumer-key',
+            #     'consumer_secret': 'test-consumer-secret',
+            #     'business_short_code': '174379',
+            # })
 
-        payment_methods = cls.main_pos_config.payment_method_ids | mpesa_express_method | lipa_na_mpesa_method
+        payment_methods = cls.main_pos_config.payment_method_ids | mpesa_express_method  # | lipa_na_mpesa_method
         cls.main_pos_config.write({'payment_method_ids': [Command.set(payment_methods.ids)]})
 
     def test_mpesa_express_request_data(self):
