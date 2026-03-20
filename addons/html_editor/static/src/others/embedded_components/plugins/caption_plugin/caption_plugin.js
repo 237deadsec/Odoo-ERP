@@ -100,7 +100,7 @@ export class CaptionPlugin extends Plugin {
         if (!image) {
             return;
         }
-        const block = closestBlock(image);
+        const block = closestBlock(image.parentElement);
         return (
             block.nodeName === "FIGURE" && !!block.querySelector("[data-embedded='caption'] input")
         );
@@ -126,15 +126,12 @@ export class CaptionPlugin extends Plugin {
         // Move the image within a figure element.
         const figure = this.document.createElement("figure");
         const link = image.parentElement.nodeName === "A" && image.parentElement;
-        if (link && (link.previousSibling || link.nextSibling)) {
+        const target = link || image;
+        const blockEl = closestBlock(target.parentElement);
+        if ((target.nextSibling || target.previousSibling) && isParagraphRelatedElement(blockEl)) {
             // <p>wx<a><img/></a>yz</p> => <p>wx</p><p><a><img/></a></p><p>yz</p>
-            this.dependencies.split.splitAroundUntil(link, closestBlock(link));
-        } else if (
-            !link &&
-            (image.previousSibling || image.nextSibling) &&
-            isParagraphRelatedElement(closestBlock(image))
-        ) {
             // <p>wx<img/>yz</p> => <p>wx</p><p><img/></p><p>yz</p>
+<<<<<<< d584beef4ca1f5e63b930eeb415d8c9039c76c15
             const block = this.dependencies.split.splitAroundUntil(image, closestBlock(image));
             if (isBlock(block.previousSibling) && !isVisible(block.previousSibling)) {
                 block.previousSibling.remove();
@@ -142,6 +139,11 @@ export class CaptionPlugin extends Plugin {
             if (isBlock(block.nextSibling) && !isVisible(block.nextSibling)) {
                 block.nextSibling.remove();
             }
+||||||| 188c20428a67076e2e15a2e65bfcc507ddad5a60
+            this.dependencies.split.splitAroundUntil(image, closestBlock(image));
+=======
+            this.dependencies.split.splitAroundUntil(target, blockEl);
+>>>>>>> 0fdbdd017c5d7678f13b455562887b69defa764f
         }
         // => <p><figure><img/></figure></p>
         // or <p><a><figure><img/></figure></a></p>
@@ -163,6 +165,42 @@ export class CaptionPlugin extends Plugin {
         // Ensure it's not possible to write inside the figure.
         figure.setAttribute("contenteditable", "false");
         image.classList.add(EDITABLE_MEDIA_CLASS);
+<<<<<<< d584beef4ca1f5e63b930eeb415d8c9039c76c15
+||||||| 188c20428a67076e2e15a2e65bfcc507ddad5a60
+        // Ensure it's possible to write before and after the figure.
+        const block = closestBlock(link || image);
+        if (!block.previousSibling) {
+            const baseContainer = this.dependencies.baseContainer.createBaseContainer();
+            block.before(baseContainer);
+            fillEmpty(baseContainer);
+        } else if (isShrunkBlock(block.previousSibling)) {
+            fillEmpty(block.previousSibling);
+        }
+        if (!block.nextSibling) {
+            const baseContainer = this.dependencies.baseContainer.createBaseContainer();
+            block.after(baseContainer);
+            fillEmpty(baseContainer);
+        } else if (isShrunkBlock(block.nextSibling)) {
+            fillEmpty(block.nextSibling);
+        }
+=======
+        // Ensure it's possible to write before and after the figure.
+        const block = link ? blockEl : figure;
+        if (!block.previousSibling) {
+            const baseContainer = this.dependencies.baseContainer.createBaseContainer();
+            block.before(baseContainer);
+            fillEmpty(baseContainer);
+        } else if (isShrunkBlock(block.previousSibling)) {
+            fillEmpty(block.previousSibling);
+        }
+        if (!block.nextSibling) {
+            const baseContainer = this.dependencies.baseContainer.createBaseContainer();
+            block.after(baseContainer);
+            fillEmpty(baseContainer);
+        } else if (isShrunkBlock(block.nextSibling)) {
+            fillEmpty(block.nextSibling);
+        }
+>>>>>>> 0fdbdd017c5d7678f13b455562887b69defa764f
         // Add the caption component.
         // => <p><figure><img/><figcaption>...</figcaption></figure></p>
         // or <p><a><figure><img/><figcaption>...</figcaption></figure></a></p>
