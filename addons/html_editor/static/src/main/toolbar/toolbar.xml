@@ -25,7 +25,10 @@
                                 t-att-name="button.id"
                                 t-on-click="() => this.onButtonClick(button)"
                             >
-                                <span t-if="button.icon" t-att-class="button.icon.includes('fa-') ? 'fa fa-fw ' + button.icon : 'oi oi-fw ' + button.icon"/>
+                                <t t-if="button.icon">
+                                    <t t-if="button.icon.includes('.')" t-call="{{ button.icon }}"/>
+                                    <span t-else="" t-att-class="button.icon.includes('fa-') ? 'fa fa-fw ' + button.icon : 'oi oi-fw ' + button.icon"/>
+                                </t>
                                 <span t-if="button.text" t-out="button.text"/>
                             </button>
                     </t>

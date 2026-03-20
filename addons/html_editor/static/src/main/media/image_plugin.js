@@ -135,6 +135,7 @@ export class ImagePlugin extends Plugin {
                     name: "image_size",
                     getDisplay: () => this.imageSize,
                     items: IMAGE_SIZE,
+                    iconClass: "fa-expand",
                     onSelected: (item) => {
                         this.resizeImage({ size: item.value });
                         this.updateImageParams();
@@ -185,7 +186,7 @@ export class ImagePlugin extends Plugin {
         if (!targetedImg) {
             return "Default";
         }
-        return targetedImg.style.width || "Default";
+        return targetedImg.style.width || `${targetedImg.width}px`;
     }
 
     /**
