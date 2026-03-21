@@ -19,7 +19,6 @@ import contextvars
 import dis
 import functools
 import inspect
-import logging
 import os
 import re
 import sys
@@ -37,16 +36,41 @@ import werkzeug
 from psycopg2 import OperationalError
 
 import odoo.exceptions
-from .config import config
-from .func import lazy
-from .misc import OrderedSet
+from ..config import config
+from ..func import lazy
+from ..misc import OrderedSet
+from . import _logger_runtime
 
 unsafe_eval = eval
 
-__all__ = ['const_eval', 'safe_eval']
-
-_logger = logging.getLogger(__name__)
-_logger_runtime = logging.getLogger(f'{__name__}.runtime')
+__all__ = [
+    '_BLACKLIST',
+    '_BUBBLEUP_EXCEPTIONS',
+    '_BUILTINS',
+    '_CONST_OPCODES',
+    '_EXPR_OPCODES',
+    '_SAFE_OPCODES',
+    '_UNSAFE_ATTRIBUTES',
+    'UnsafeObjectError',
+    'UnsafePolicy',
+    'assert_valid_codeobj',
+    'check_values',
+    'const_eval',
+    'datetime',
+    'dateutil',
+    'json',
+    'safe_call',
+    'safe_checker',
+    'safe_eval',
+    'safe_transform',
+    'safe_whitelist',
+    'test_python_expr',
+    'time',
+    'to_opcodes',
+    'unsafe_eval',
+    'unsafe_policy',
+    'wrap_module'
+]
 
 
 class UnsafePolicy(IntEnum):
@@ -363,27 +387,6 @@ def const_eval(expr):
     assert_valid_codeobj(_CONST_OPCODES, c, expr)
     return unsafe_eval(c)
 
-def expr_eval(expr):
-    """expr_eval(expression) -> value
-
-    Restricted Python expression evaluation
-
-    Evaluates a string that contains an expression that only
-    uses Python constants. This can be used to e.g. evaluate
-    a numerical expression from an untrusted source.
-
-    >>> expr_eval("1+2")
-    3
-    >>> expr_eval("[1,2]*2")
-    [1, 2, 1, 2]
-    >>> expr_eval("__import__('sys').modules")
-    Traceback (most recent call last):
-    ...
-    ValueError: opcode LOAD_NAME not allowed
-    """
-    c = compile_codeobj(expr)
-    assert_valid_codeobj(_EXPR_OPCODES, c, expr)
-    return unsafe_eval(c)
 
 _BUILTINS = {
     '__import__': _import,
