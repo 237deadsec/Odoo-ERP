@@ -13,9 +13,8 @@ import { rpc } from "@web/core/network/rpc";
  */
 
 /**
+ * @typedef {((arg: { imageEl: HTMLImageElement }) => void)[]} on_image_saved_handlers
  * @typedef {((el: HTMLElement) => HTMLElement)[]} closest_savable_providers
- *
- * @typedef {((args: {imageEl: HTMLElement}) => void)[]} on_image_saved_handlers
  */
 
 export class ImageSavePlugin extends Plugin {
@@ -32,7 +31,7 @@ export class ImageSavePlugin extends Plugin {
         }),
     };
 
-    async savePendingImages(editableEl = this.editable) {
+    async savePendingImages(editableEl = this.editable, groupedDirtyElements) {
         // When saving a webp, o_b64_image_to_save is turned into
         // o_modified_image_to_save by saveB64Image to request the saving
         // of the pre-converted webp resizes and all the equivalent jpgs.
@@ -65,6 +64,13 @@ export class ImageSavePlugin extends Plugin {
         const hasChange = !!proms.length;
         if (hasChange) {
             await Promise.all(proms);
+        }
+        if (hasChange && groupedDirtyElements) {
+            for (const el of Object.values(groupedDirtyElements).flat()) {
+                if (el.matches(".o_translated_image_to_save")) {
+                    el.textContent = oldSrcToNewSrcMap.get(el.textContent);
+                }
+            }
         }
         return hasChange ? oldSrcToNewSrcMap : undefined;
     }
