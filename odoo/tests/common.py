@@ -153,6 +153,7 @@ class RegistryRLock(threading._RLock):
 # Further filtering on cursors can be done by extending `assertCanOpenTestCursor`.
 _registry_test_lock = RegistryRLock()
 _registry_test_lock.acquire()
+_disable_flushing_cursor = False
 
 
 @contextmanager
@@ -175,6 +176,12 @@ def flushing_cursor(cr: Cursor):
     changes made on the main cursor. You can still continue using the main
     cursor inside the block, it will be flushed on exit and then reset.
     """
+    if _disable_flushing_cursor:
+        # execution of wkhtml happens in parallel, we don't want to flush the
+        # cursor in that case
+        yield
+        return
+
     # simulating a cr.commit()
     cr.flush()
     if cr.transaction is None:  # no environment to clear
@@ -1456,7 +1463,12 @@ class TransactionCase(BaseCase):
             def _patched_run_wkhtmltopdf(args):
                 with patch.object(self, 'http_request_key', 'wkhtmltopdf'), release_test_lock():
                     args = ['--cookie', TEST_CURSOR_COOKIE_NAME, 'wkhtmltopdf', *args]
-                    return old_run_wkhtmltopdf(args)
+                    global _disable_flushing_cursor  # noqa: PLW0603
+                    try:
+                        _disable_flushing_cursor = True
+                        return old_run_wkhtmltopdf(args)
+                    finally:
+                        _disable_flushing_cursor = False
 
             stack.enter_context(
                 patch.object(ir_actions_report, '_run_wkhtmltopdf', _patched_run_wkhtmltopdf)
@@ -2528,7 +2540,12 @@ class HttpCase(TransactionCase):
         def _patched_run_wkhtmltopdf(args):
             with patch.object(self, 'http_request_key', 'wkhtmltopdf'), release_test_lock():
                 args = ['--cookie', TEST_CURSOR_COOKIE_NAME, 'wkhtmltopdf', *args]
-                return old_run_wkhtmltopdf(args)
+                global _disable_flushing_cursor  # noqa: PLW0603
+                try:
+                    _disable_flushing_cursor = True
+                    return old_run_wkhtmltopdf(args)
+                finally:
+                    _disable_flushing_cursor = False
 
         self.startPatcher(
             patch.object(ir_actions_report, '_run_wkhtmltopdf', _patched_run_wkhtmltopdf),
