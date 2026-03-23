@@ -25,6 +25,8 @@ export class Pager extends Component {
     static defaultProps = {
         isEditable: true,
         withAccessKey: true,
+        hideButtons: false,
+        hideCounter: false,
     };
     static props = {
         offset: Number,
@@ -34,6 +36,8 @@ export class Pager extends Component {
         isEditable: { type: Boolean, optional: true },
         withAccessKey: { type: Boolean, optional: true },
         updateTotal: { type: Function, optional: true },
+        hideButtons: { type: Boolean, optional: true },
+        hideCounter: { type: Boolean, optional: true },
     };
 
     setup() {
