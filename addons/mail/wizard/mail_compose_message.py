@@ -1273,7 +1273,8 @@ class MailComposer(models.TransientModel):
             'partner_ids': 'partner_to',
         }
         template_fields = {mapping.get(fname, fname) for fname in render_fields}
-        template_values = self.template_id._generate_template(
+        template = self.template_id.with_context(self._get_template_render_context())
+        template_values = template._generate_template(
             res_ids,
             template_fields,
             find_or_create_partners=find_or_create_partners,
@@ -1442,10 +1443,15 @@ class MailComposer(models.TransientModel):
             if self.composition_mode == 'comment' and not self.composition_batch:
                 res_ids = self._evaluate_res_ids()
                 rendering_res_ids = res_ids or [0]
-                self[composer_fname] = self.template_id._generate_template(
+                template = self.template_id.with_context(self._get_template_render_context())
+                self[composer_fname] = template._generate_template(
                     rendering_res_ids,
                     {template_fname},
                 )[rendering_res_ids[0]][template_fname]
             else:
                 self[composer_fname] = self.template_id[template_fname]
         return self[composer_fname]
+
+    def _get_template_render_context(self):
+        self.ensure_one()
+        return {}
