@@ -303,7 +303,7 @@
                             </group>
                             <group>
                                 <field name="qr_code" invisible="1"/>
-                                <div invisible="not qr_code" colspan="2" class="text-center">
+                                <div invisible="not qr_code" colspan="2" class="text-center d-none d-lg-block">
                                     <field name="qr_code" widget="html"/>
                                 </div>
                             </group>
