@@ -1,0 +1,36 @@
+.s_website_form_m2m_dropdown {
+    .s_website_form_m2m_pills_container {
+        cursor: pointer;
+        min-height: 38px;
+
+        .s_website_form_m2m_pill {
+            font-size: 0.8125rem;
+            font-weight: 400;
+            padding: 0.15rem 0.5rem;
+            line-height: 1.4;
+
+            .s_website_form_m2m_pill_remove {
+                font-size: 0.625rem;
+                opacity: 0.8;
+
+                &:hover {
+                    opacity: 1;
+                }
+            }
+        }
+    }
+
+    .dropdown-menu {
+        max-height: 240px;
+        overflow-y: auto;
+    }
+
+    .dropdown-item {
+        cursor: pointer;
+
+        .form-check-input {
+            pointer-events: none;
+            flex-shrink: 0;
+        }
+    }
+}
