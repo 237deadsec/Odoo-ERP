@@ -495,4 +495,32 @@ describe("field HTML", () => {
         expect(htmlField.state.activeTheme).toBe("default");
         expect(fixture.querySelectorAll(".o_mass_mailing-builder_sidebar")).toHaveCount(0);
     });
+    test(`Editor language direction is properly inherited during updateValue`, async () => {
+        const parser = new DOMParser();
+        await mountView({
+            type: "form",
+            resModel: "mailing.mailing",
+            resId: 1,
+            arch: mailViewArch,
+        });
+        await contains(".o_mailing_template_preview_wrapper [data-name='default']").click();
+        await contains(".o_mass_mailing_iframe_wrapper :iframe section", { timeout: 3000 }).click();
+
+        const record = htmlField.props.record;
+        const inlineField = htmlField.props.inlineField;
+        expect(htmlField.editor.config.direction).toBe("ltr");
+
+        await htmlField.commitChanges();
+        let inlineMarkup = record.data[inlineField];
+        let topEl = parser.parseFromString(inlineMarkup, "text/html").body.firstChild;
+        expect(topEl.hasAttribute('dir')).toBe(false);
+
+        htmlField.editor.config.direction = "rtl";
+        htmlField.isDirty = true;
+
+        await htmlField.commitChanges();
+        inlineMarkup = record.data[inlineField];
+        topEl = parser.parseFromString(inlineMarkup, "text/html").body.firstChild;
+        expect(topEl.getAttribute("dir")).toBe("rtl");
+    });
 });
