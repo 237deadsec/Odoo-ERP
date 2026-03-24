@@ -2087,7 +2087,7 @@ test("datetime domain in readonly mode (check localization)", async () => {
         readonly: true,
     });
     expect(".o_tree_editor_condition").toHaveText(
-        `Datetime\nbetween\n11.03.2023 13:41:23\nand\n11.13.2023 11:45:11`
+        `Datetime\nbetween\nNov 3, 2023, 1:41 PM\nand\nNov 13, 2023, 11:45 AM`
     );
 });
 
