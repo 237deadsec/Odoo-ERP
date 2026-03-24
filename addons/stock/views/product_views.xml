@@ -199,13 +199,6 @@
                         <field groups="uom.group_uom" name="uom_name" class="o_input_box_overlay_end"/>
                     </div>
                 </xpath>
-                <xpath expr="//group[@name='group_lots_and_weight']" position="inside">
-                    <label for="sale_delay" invisible="not sale_ok"/>
-                    <div class="o_input_box" invisible="not sale_ok">
-                        <field name="sale_delay"/>
-                        <span class="o_input_box_overlay_end o_input_box_overlay_inline">days</span>
-                    </div>
-                </xpath>
                 <xpath expr="//group[@name='group_lots_and_weight']" position="before">
                     <field name="has_available_route_ids" invisible="1"/>
                     <group string="Operations" name="operations" invisible="not (has_available_route_ids or route_from_categ_ids)">
