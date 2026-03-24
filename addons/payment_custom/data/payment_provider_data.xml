@@ -11,7 +11,7 @@
                      ])]"
         />
         <field name="pending_msg" type="html">
-            <p>Your order will be confirmed after payment is received.</p>
+            <p>Please find the payment details below.</p>
         </field>
     </record>
 

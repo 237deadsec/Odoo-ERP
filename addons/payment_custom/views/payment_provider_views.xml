@@ -26,18 +26,11 @@
             <group name="payment_followup" position="attributes">
                 <attribute name="invisible">code == 'custom'</attribute>
             </group>
-            <group name="payment_followup" position="after">
-                <group
-                    string="Payment Followup"
-                    name="payment_followup_wire_transfer"
-                    invisible="not (code == 'custom' and custom_mode == 'wire_transfer')"
-                >
-                    <field
-                        name="bank_account_id"
-                        context="{'default_partner_id': company_partner_id}"
-                        required="state != 'disabled' and custom_mode == 'wire_transfer'"
-                    />
-                </group>
+            <group name="payment_followup_bank_details" position="attributes">
+                <attribute name="string">Payment Followup</attribute>
+                <attribute name="invisible">
+                    not (code == 'custom' and custom_mode == 'wire_transfer')
+                </attribute>
             </group>
             <field name="pre_msg" position="attributes">
                 <attribute name="invisible" separator="or" add="code == 'custom'"/>

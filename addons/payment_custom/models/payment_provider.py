@@ -14,17 +14,8 @@ class PaymentProvider(models.Model):
         "Only custom providers should have a custom mode.",
     )
 
-    bank_account_id = fields.Many2one(
-        string="Bank Account",
-        comodel_name="res.partner.bank",
-        domain="[('partner_id', '=', company_partner_id)]",
-        copy=False,
-    )
     code = fields.Selection(
         selection_add=[("custom", "Custom")], ondelete={"custom": "set default"}
-    )
-    company_partner_id = fields.Many2one(
-        comodel_name="res.partner", related="company_id.partner_id", store=False
     )
     custom_mode = fields.Selection(
         string="Custom Mode",
@@ -46,7 +37,7 @@ class PaymentProvider(models.Model):
 
     # === BUSINESS METHODS === #
 
-    def _get_custom_pending_payment_instructions(self):
+    def _get_custom_provider_bank_details(self):
         """Return bank details configured on the provider.
 
         :return: A dictionary containing the beneficiary name and bank account number.
