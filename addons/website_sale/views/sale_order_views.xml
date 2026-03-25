@@ -133,18 +133,6 @@
         </field>
     </record>
 
-    <!-- override to add website_id in sale.order related views -->
-    <record id="sale_order_tree" model="ir.ui.view">
-        <field name="name">sale.order.list.inherit.website.sale</field>
-        <field name="model">sale.order</field>
-        <field name="inherit_id" ref="sale.sale_order_tree"/>
-        <field name="arch" type="xml">
-            <field name="user_id" position="before">
-                <field name="website_id" groups="website.group_multi_website" optional="show"/>
-            </field>
-        </field>
-    </record>
-
     <record id="sale_order_kanban_view_ecommerce" model="ir.ui.view">
         <field name="name">sale.order.kanban.inherit.website.sale.dashboard</field>
         <field name="model">sale.order</field>
@@ -292,9 +280,6 @@
                     'show_address': 1,
                     'show_vat': True,
                 }</attribute>
-            </field>
-            <field name="team_id" position="after">
-                <field name="website_id" invisible="not website_id" groups="website.group_multi_website"/>
             </field>
         </field>
     </record>
