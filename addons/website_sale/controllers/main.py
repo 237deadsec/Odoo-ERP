@@ -14,7 +14,7 @@ from odoo.exceptions import ValidationError
 from odoo.fields import Command, Domain
 from odoo.http import request, route
 from odoo.http.stream import content_disposition
-from odoo.tools import SQL, BinaryBytes, clean_context, float_round, lazy, str2bool
+from odoo.tools import SQL, BinaryBytes, clean_context, float_round, groupby, lazy, str2bool
 from odoo.tools.json import scriptsafe as json_scriptsafe
 from odoo.tools.translate import LazyTranslate, _
 
@@ -483,15 +483,29 @@ class WebsiteSale(payment_portal.PaymentPortal):
         products = search_product[offset : offset + ppg].with_prefetch()
         products.fetch()
 
-        # map each product to its variant, and prefetch the variants
+        # map each product to its variants sorted by website_sequence
         Product = request.env["product.product"]
-        product_variant_ids = [product._get_first_possible_variant_id() for product in products]
-        variants = Product.sudo().browse(vid for vid in product_variant_ids if vid)
-        variants.fetch()
-        variant_by_id = {v.id: v for v in variants}
-        product_variants = dict(
-            zip(products, (variant_by_id.get(vid, Product) for vid in product_variant_ids))
+        all_variants = Product.search_fetch(
+            [("product_tmpl_id", "in", products.ids)], order="website_sequence asc, id asc"
         )
+        variants_by_tmpl = dict(groupby(all_variants, key=lambda v: v.product_tmpl_id.id))
+
+        product_variants = {}
+        for product in products:
+            tmpl_variants = variants_by_tmpl.get(product.id, [])
+            if tmpl_variants:
+                product_variants[product] = tmpl_variants[0]
+            else:
+                # Dynamic variants may not exist yet — create on demand
+                first_variant_id = product._get_first_possible_variant_id()
+                variant = (
+                    Product.sudo().browse(first_variant_id)
+                    if first_variant_id
+                    else Product.browse([])
+                )
+                product_variants[product] = variant
+                if first_variant_id:
+                    variants_by_tmpl[product.id] = [variant]
 
         ProductAttribute = request.env["product.attribute"]
         if products:
@@ -509,7 +523,20 @@ class WebsiteSale(payment_portal.PaymentPortal):
         else:
             attributes = ProductAttribute.browse(attribute_ids).sorted()
 
-        products_prices = products._get_sales_prices(website)
+        if website.shop_split_variants:
+            displayed_variant_ids = [
+                v.id for variants in variants_by_tmpl.values() for v in variants
+            ]
+        else:
+            displayed_variant_ids = [
+                variants[0].id for variants in variants_by_tmpl.values() if variants
+            ]
+
+        displayed_variants = Product.browse(displayed_variant_ids)
+        variant_prices = displayed_variants._get_sales_prices(
+            website, request.pricelist.with_context(self.env.context), request.fiscal_position
+        )
+
         product_query_params = self._get_product_query_params(**post)
 
         grouped_attributes_values = (
@@ -519,6 +546,23 @@ class WebsiteSale(payment_portal.PaymentPortal):
             .sorted()
             .grouped("attribute_id")
         )
+
+        if website.shop_split_variants:
+            split_flat = []
+            split_flat.extend(
+                {
+                    "product": product,
+                    "variant": variant,
+                    "x": 1,
+                    "y": 1,
+                    "ribbon": product.sudo().website_ribbon_id,
+                }
+                for product in products
+                for variant in variants_by_tmpl.get(product.id, [])
+            )
+            bins = [split_flat[i : i + ppr] for i in range(0, len(split_flat), ppr)]
+        else:
+            bins = TableCompute().process(products, ppg, ppr)
 
         values = {
             "auto_assign_ribbons": self
@@ -536,7 +580,8 @@ class WebsiteSale(payment_portal.PaymentPortal):
             "product_variants": product_variants,
             "search_product": search_product,
             "search_count": product_count,  # common for all searchbox
-            "bins": TableCompute().process(products, ppg, ppr),
+            "bins": bins,
+            "get_variant_prices": lambda variant: variant_prices.get(variant.id, {}),
             "ppg": ppg,
             "ppr": ppr,
             "gap": gap,
@@ -545,7 +590,8 @@ class WebsiteSale(payment_portal.PaymentPortal):
             "attributes": attributes,
             "keep": keep,
             "search_categories_ids": search_categories.ids,
-            "get_product_prices": lambda product: products_prices[product.id],
+            "variant_prices": variant_prices,
+            "get_product_prices": lambda variant: variant_prices.get(variant.id, {}),
             "float_round": float_round,
             "shop_path": SHOP_PATH,
             "product_query_params": product_query_params,
@@ -1972,6 +2018,7 @@ class WebsiteSale(payment_portal.PaymentPortal):
             "shop_default_sort",
             "shop_gap",
             "shop_opt_products_design_classes",
+            "shop_split_variants",
             "product_page_container",
             "product_page_image_layout",
             "product_page_image_width",

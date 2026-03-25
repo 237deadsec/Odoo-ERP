@@ -52,7 +52,7 @@
                 <!-- Price(s) -->
                 <t t-if="product_price" t-out="product_price"/>
                 <t t-else="">
-                    <t t-set="template_price_vals" t-value="get_product_prices(product)"/>
+                    <t t-set="template_price_vals" t-value="variant_price_vals if variant_price_vals else get_product_prices(product)"/>
                     <div class="product_price" aria-label="Price information">
                         <t t-set="hide_price" t-value="(
                             not template_price_vals['price_reduce']
@@ -166,7 +166,7 @@
     <div class="o_wsale_product_info_attributes_wrapper">
         <!-- Variations/Attributes -->
         <t
-            t-if="product_ptavs_data"
+            t-if="product_ptavs_data and not show_combination_name"
             t-call="website_sale.product_variant_preview"
         />
 
