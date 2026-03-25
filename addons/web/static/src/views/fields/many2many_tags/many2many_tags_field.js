@@ -1,4 +1,4 @@
-import { useRef } from "@web/owl2/utils";
+import { useRef, useState } from "@web/owl2/utils";
 import { _t } from "@web/core/l10n/translation";
 import { CheckBox } from "@web/core/checkbox/checkbox";
 import { ColorList } from "@web/core/colorlist/colorlist";
@@ -77,6 +77,7 @@ export class Many2ManyTagsField extends Component {
     static RECORD_COLORS = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11];
 
     setup() {
+        this.state = useState({ editing: false });
         this.orm = useService("orm");
         this.previousColorsMap = {};
         this.popover = usePopover(this.constructor.components.Popover);
@@ -154,7 +155,7 @@ export class Many2ManyTagsField extends Component {
     }
 
     get tagsListProps() {
-        const limit = this.props.visibleItemsLimit;
+        const limit = this.state.editing ? 0 : this.props.visibleItemsLimit;
         return {
             tags: this.tags,
             visibleItemsLimit: limit === 0 ? Number.POSITIVE_INFINITY : limit,
@@ -213,6 +214,17 @@ export class Many2ManyTagsField extends Component {
         await tagRecord.update(changes);
         await tagRecord.save();
         this.popover.close();
+    }
+
+    onKeyUp(ev) {
+        // Set editing (to expand all tags) when focusing m2m_tags field with keyboard nav
+        if (ev.key === "Tab" && !this.state.editing) {
+            this.state.editing = true;
+        }
+    }
+
+    onFieldClick() {
+        this.state.editing = true;
     }
 
     get tags() {
