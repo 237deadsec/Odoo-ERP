@@ -2977,3 +2977,32 @@ class TestAccountMoveInInvoiceOnchanges(AccountTestInvoicingCommon):
         self.assertRecordValues(move1_reversal.message_main_attachment_id, attachment_vals)
         move2_reversal = self._reverse_invoice(move2, is_modify=True)
         self.assertFalse(move2_reversal.message_main_attachment_id)
+
+    def test_document_tax_mode(self):
+        product = self._create_product(
+            name='test_product',
+            list_price=1000.0,
+            uom_id=self.uom_unit.id,
+            taxes_id=self.env['account.tax'].create({
+            'name': 'Default product tax',
+            'type_tax_use': 'purchase',
+            'amount_type': 'percent',
+            'amount': 10,
+            'company_id': self.env.company.id,
+            }),
+        )
+        invoice = self.init_invoice('out_invoice', products=product)
+        self.assertEqual(invoice.document_tax_mode, 'tax_excluded')
+        invoice_expected_values = [{
+            'amount_tax': 100,
+            'untaxed_amount': 1000,
+            'amount_total': 1100,
+        }]
+
+        line = invoice.line_ids.filtered(lambda line: line.account_type in ('asset_receivable', 'liability_payable'))
+        self.assertEqual(line.price_unit, 1000)
+        self.assertRecordValues(invoice, invoice_expected_values)
+
+        line.document_tax_mode = 'tax_included'
+        self.assertEqual(line.price_unit, 1100)
+        self.assertRecordValues(invoice, invoice_expected_values)
