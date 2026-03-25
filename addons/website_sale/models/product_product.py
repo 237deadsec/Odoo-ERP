@@ -15,8 +15,7 @@ class ProductProduct(models.Model):
     website_id = fields.Many2one(related="product_tmpl_id.website_id", readonly=False)
 
     product_template_image_ids = fields.One2many(
-        related='product_tmpl_id.product_template_image_ids',
-        readonly=False,
+        related="product_tmpl_id.product_template_image_ids", readonly=False
     )
     is_main_image_manually_set = fields.Boolean(default=False)
 
@@ -74,6 +73,10 @@ class ProductProduct(models.Model):
                 url = f"{url}?attribute_values={','.join(pav_ids)}"
             product.website_url = url
 
+    def _set_image_1920(self):
+        super()._set_image_1920()
+        self.is_main_image_manually_set = True
+
     # === CONSTRAINT METHODS ===#
 
     @api.constrains("base_unit_count")
@@ -111,20 +114,22 @@ class ProductProduct(models.Model):
         """Return a list of records implementing `image.mixin` to
         display on the carousel on the website for this variant.
 
-        Variant and template extra images are combined into a single list
-        and ordered by their sequence, so the end user experiences a single
-        unified carousel regardless of image source.
+        This returns a list and not a recordset because the records might be
+        from different models (template, variant and image).
 
-        If no extra images exist, the main image of the variant is returned
-        (which will fall back on the main image of the template, if unset).
+        It contains in this order: the main image of the variant (which will fall back on the main
+        image of the template, if unset), the Variant Extra Images, and the Template Extra Images.
         """
         self.ensure_one()
-        variant_images = (
-            img
-            for img in self._get_extra_images()
-            if img.image_1920.content != self.image_1920.content
-        )
-        return [self] + list(variant_images)
+        extra_images = list(self._get_extra_images())
+
+        if (
+            extra_images
+            and not self.is_main_image_manually_set
+            and extra_images[0].image_1920.content == self.image_1920.content
+        ):
+            extra_images = extra_images[1:]
+        return [self] + extra_images
 
     def _get_combination_info_variant(self, **kwargs):
         """Return the variant info based on its combination.
@@ -293,7 +298,3 @@ class ProductProduct(models.Model):
         """
         self.ensure_one()
         return self.env["website"].image_url(self, "image_1024")
-
-    def _set_image_1920(self):
-        super()._set_image_1920()
-        self.is_main_image_manually_set = True

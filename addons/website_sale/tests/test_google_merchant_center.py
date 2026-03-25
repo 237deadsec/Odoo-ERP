@@ -187,7 +187,14 @@ class TestWebsiteSaleGMC(WebsiteSaleGMCCommon, HttpCase):
         image = self._create_image("blue")
         self.blue_sofa.write({
             "product_template_image_ids": [
-                Command.create({"name": f"image {i}", "image_1920": image, "attribute_value_ids": [Command.set(self.blue_sofa.product_template_attribute_value_ids.ids)]}) for i in range(12)
+                Command.create({
+                    "name": f"image {i}",
+                    "image_1920": image,
+                    "attribute_value_ids": [
+                        Command.set(self.blue_sofa.product_template_attribute_value_ids.ids)
+                    ],
+                })
+                for i in range(12)
             ]
         })
 

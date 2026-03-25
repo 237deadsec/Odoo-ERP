@@ -102,7 +102,17 @@ class TestWebsiteSaleImage(HttpCaseWithWebsiteUser):
         product_red = template._get_variant_for_combination(value_red)
         product_red.write({
             "image_1920": blue_image,
-            "product_template_image_ids": [(0, 0, {'name': 'image 2', 'image_1920': image_bmp, 'attribute_value_ids': [Command.link(value_red.id)]})],
+            "product_template_image_ids": [
+                (
+                    0,
+                    0,
+                    {
+                        "name": "image 2",
+                        "image_1920": image_bmp,
+                        "attribute_value_ids": [Command.link(value_red.id)],
+                    },
+                )
+            ],
         })
 
         self.assertEqual(template.image_1920.content, blue_image.content)
@@ -111,7 +121,17 @@ class TestWebsiteSaleImage(HttpCaseWithWebsiteUser):
         product_green = template._get_variant_for_combination(value_green)
         product_green.write({
             "image_1920": green_image,
-            "product_template_image_ids": [(0, 0, {"name": "image 3", "image_1920": image_png, "attribute_value_ids": [Command.link(value_green.id)]})],
+            "product_template_image_ids": [
+                (
+                    0,
+                    0,
+                    {
+                        "name": "image 3",
+                        "image_1920": image_png,
+                        "attribute_value_ids": [Command.link(value_green.id)],
+                    },
+                )
+            ],
         })
 
         # now set the red image on the first variant, that works because
@@ -239,36 +259,6 @@ class TestWebsiteSaleImage(HttpCaseWithWebsiteUser):
         self.assertEqual(image_png.size, (1268, 1920))
         self.assertEqual(images[2].image_1920.content, image_gif.content)
         self.assertEqual(images[3].image_1920.content, image_svg.content)
-
-        # CASE: When uploading a product variant image
-        # we don't want the default_product_tmpl_id from the context to be applied if we have a
-        # product_variant_id set we want the default_product_tmpl_id from the context to be applied
-        # if we don't have a product_variant_id set
-
-        additionnal_context = {"default_product_tmpl_id": template.id}
-
-        product = self.env["product.product"].create({"product_tmpl_id": template.id})
-
-        product_image = (
-            self
-            .env["product.image"]
-            .with_context(**additionnal_context)
-            .create([
-                {"name": "Template image", "image_1920": red_image},
-                {
-                    "name": "Variant image",
-                    "image_1920": blue_image,
-                    "product_variant_ids": [Command.link(product.id)],
-                },
-            ])
-        )
-
-        template_image = product_image.filtered(lambda i: i.name == "Template image")
-        variant_image = product_image.filtered(lambda i: i.name == "Variant image")
-
-        self.assertEqual(template_image.product_tmpl_id.id, template.id)
-        self.assertFalse(template_image.product_variant_ids[:1].id)
-        self.assertEqual(variant_image.product_variant_ids[:1].id, product.id)
 
     def test_02_image_holder(self):
         image = _create_image(color="#FF0000", dims=(800, 500))

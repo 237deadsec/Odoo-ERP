@@ -24,28 +24,22 @@ class ProductImage(models.Model):
     product_tmpl_id = fields.Many2one(
         string="Product Template", comodel_name="product.template", ondelete="cascade", index=True
     )
-    product_variant_ids = fields.Many2many('product.product')
+    product_variant_ids = fields.Many2many("product.product")
 
-    video_url = fields.Char(
-        string="Video URL",
-        help="URL of a video for showcasing your product.",
-    )
-    embed_code = fields.Html(compute='_compute_embed_code', sanitize=False)
+    video_url = fields.Char(string="Video URL", help="URL of a video for showcasing your product.")
+    embed_code = fields.Html(compute="_compute_embed_code", sanitize=False)
 
     can_image_1024_be_zoomed = fields.Boolean(
         string="Can Image 1024 be zoomed", compute="_compute_can_image_1024_be_zoomed", store=True
     )
-    attribute_value_ids = fields.Many2many('product.template.attribute.value')
+    attribute_value_ids = fields.Many2many("product.template.attribute.value")
 
-    has_attribute_value = fields.Boolean(compute='_compute_has_attribute_value', store=True)
+    has_attribute_value = fields.Boolean(compute="_compute_has_attribute_value", store=True)
 
     is_primary_or_secondary = fields.Selection(
-        [
-            ('primary', "Primary"),
-            ('secondary', "Secondary"),
-        ],
+        [("primary", "Primary"), ("secondary", "Secondary")],
         default=False,
-        compute='_compute_primary_secondary',
+        compute="_compute_primary_secondary",
     )
 
     # === COMPUTE METHODS ===#
@@ -63,18 +57,14 @@ class ProductImage(models.Model):
                     img.is_primary_or_secondary = "primary"
                     continue
 
-                if (
-                    not secondary
-                    and not img.attribute_value_ids
-                    and content != tmpl_content
-                ):
+                if not secondary and not img.attribute_value_ids and content != tmpl_content:
                     secondary = img
                     img.is_primary_or_secondary = "secondary"
                     continue
 
                 img.is_primary_or_secondary = False
 
-    @api.depends('attribute_value_ids')
+    @api.depends("attribute_value_ids")
     def _compute_has_attribute_value(self):
         for image in self:
             image.has_attribute_value = bool(image.attribute_value_ids)
@@ -122,17 +112,17 @@ class ProductImage(models.Model):
 
     def write(self, vals):
         res = super().write(vals)
-        if 'attribute_value_ids' in vals:
+        if "attribute_value_ids" in vals:
             self._sync_variant_images()
-        elif 'sequence' in vals or 'image_1920' in vals:
-            templates = self.mapped('product_tmpl_id')
-            variants = self.mapped('product_variant_ids')
+        elif "sequence" in vals or "image_1920" in vals:
+            templates = self.mapped("product_tmpl_id")
+            variants = self.mapped("product_variant_ids")
             templates._set_main_image_from_extra_images(variants)
         return res
 
     def unlink(self):
-        templates = self.mapped('product_tmpl_id')
-        variants = self.mapped('product_variant_ids')
+        templates = self.mapped("product_tmpl_id")
+        variants = self.mapped("product_variant_ids")
         res = super().unlink()
         templates._set_main_image_from_extra_images(variants)
         return res
@@ -150,16 +140,10 @@ class ProductImage(models.Model):
         :return: None
         :rtype: None
         """
-        impacted_variants = self.env['product.product']
+        impacted_variants = self.env["product.product"]
         for image in self:
             product_template = image.product_tmpl_id
             old_variants = image.product_variant_ids
-
-            if not product_template:
-                impacted_variants |= image.product_variant_ids
-                new_variants = self.env['product.product']
-                image.product_variant_ids = [Command.clear()]
-                continue
 
             new_variants = product_template.product_variant_ids.filtered(
                 image._is_applicable_to_variant
@@ -167,9 +151,9 @@ class ProductImage(models.Model):
 
             image.product_variant_ids = [Command.set(new_variants.ids)]
 
-            impacted_variants |= (old_variants | new_variants)
+            impacted_variants |= old_variants | new_variants
 
-        impacted_variants.mapped('product_tmpl_id')._set_main_image_from_extra_images(
+        impacted_variants.mapped("product_tmpl_id")._set_main_image_from_extra_images(
             impacted_variants
         )
 
@@ -190,8 +174,7 @@ class ProductImage(models.Model):
             return True
 
         variant_vals = {
-            ptav.attribute_id.id: ptav.id
-            for ptav in variant.product_template_attribute_value_ids
+            ptav.attribute_id.id: ptav.id for ptav in variant.product_template_attribute_value_ids
         }
 
         image_vals_by_attr = defaultdict(set)
