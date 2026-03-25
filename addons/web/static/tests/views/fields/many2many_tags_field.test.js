@@ -2157,7 +2157,7 @@ test("many2many_tags widget respects visibleItemsLimit in form view", async () =
             </form>`,
     });
 
-    expect(".o_field_many2many_tags .o_tag").toHaveCount(2);
-    expect(".o_field_many2many_tags .o_tags_list_counter").toHaveCount(1);
-    expect(".o_field_many2many_tags .o_tags_list_counter").toHaveText("+2"); // 4 records in total, 2 displayed / 2 hidden
+    expect(".o_field_many2many_tags .o_tag").toHaveCount(3); // The counter badge also has the .o_tag class
+    expect(".o_field_many2many_tags .o_m2m_avatar_empty").toHaveCount(1); // .o_m2m_avatar_empty is the counter badge
+    expect(".o_field_many2many_tags .o_m2m_avatar_empty").toHaveText("+2"); // 4 records in total, 2 displayed / 2 hidden
 });
