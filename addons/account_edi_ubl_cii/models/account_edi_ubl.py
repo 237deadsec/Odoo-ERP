@@ -18,18 +18,14 @@ class AccountEdiUBL(models.AbstractModel):
 
     def _import_attachments(self, invoice, tree):
         """ EXTENDS 'account_edi_common': ATTEMPTS to create a PDF attachment when the XML file doesn't provide one."""
-        param_key = 'account_edi_ubl_cii.edi_ubl_cii_enable_pdf_by_odoo'
-        params = self.env['ir.config_parameter'].sudo()
-        conf_enabled = params.get_param(param_key)
-        if conf_enabled is None:
-            params.set_param(param_key, True)
-            conf_enabled = True
+        IrConfigParam = self.env['ir.config_parameter'].sudo()
+        conf_enabled = not str2bool(IrConfigParam.get_param("account_edi_ubl_cii.disable_pdf_in_xml", 'False'))
         additional_docs = super()._import_attachments(invoice, tree)
         if (
             additional_docs or
             invoice.message_main_attachment_id or
             not invoice.is_purchase_document() or
-            not str2bool(conf_enabled)
+            conf_enabled
         ):
             return additional_docs
         try:

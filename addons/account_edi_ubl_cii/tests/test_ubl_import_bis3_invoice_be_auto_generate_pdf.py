@@ -14,10 +14,10 @@ class TestUblImportBis3InvoiceBEAutoGeneratePDF(TestUblImportBis3InvoiceBE):
 
         def _set_pdf_param(value):
             self.env['ir.config_parameter'].sudo().set_param(
-                'account_edi_ubl_cii.edi_ubl_cii_enable_pdf_by_odoo',
+                'account_edi_ubl_cii.disable_pdf_in_xml',
                 value
             )
-            self.env.flush_all()
+            self.env['ir.config_parameter'].flush_model()
 
         def _import_and_assert(should_generate_pdf):
             # Import the document that doesn't contain an embedded PDF
@@ -36,8 +36,8 @@ class TestUblImportBis3InvoiceBEAutoGeneratePDF(TestUblImportBis3InvoiceBE):
         _import_and_assert(True)
 
         # Unabled conf -> No PDF
-        _set_pdf_param('False')
+        _set_pdf_param('True')
         _import_and_assert(False)
 
         # Return default behaviour
-        _set_pdf_param('True')
+        _set_pdf_param('False')
