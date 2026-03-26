@@ -162,7 +162,7 @@ class AccountEdiProxyClientUser(models.Model):
         self.ensure_one()
         # Self-billed invoices are invoices which your customer creates on your behalf and sends you via Peppol.
         # In this case, the invoice needs to be created as an out_invoice in a sale journal.
-        xml_tree = etree.fromstring(attachment.raw)
+        xml_tree = etree.fromstring(attachment.raw) if attachment.raw else etree.Element('root')
 
         invoice_type_code = xml_tree.findtext('.//{*}InvoiceTypeCode')
         credit_note_type_code = xml_tree.findtext('.//{*}CreditNoteTypeCode')
