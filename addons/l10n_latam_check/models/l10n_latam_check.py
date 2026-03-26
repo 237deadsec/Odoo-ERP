@@ -115,6 +115,13 @@ class L10n_LatamCheck(models.Model):
 
     def action_void(self):
         for rec in self.filtered('outstanding_line_id'):
+            # Unreconcile the check from the invoice when voiding
+            payment_line = rec.payment_id.move_id.line_ids.filtered(
+                lambda l: l.account_id.account_type in ('asset_receivable', 'liability_payable')
+            )
+            if payment_line:
+                payment_line.remove_move_reconcile()
+
             void_move = rec.env['account.move'].create(rec._prepare_void_move_vals())
             void_move.action_post()
             (void_move.line_ids[1] + rec.outstanding_line_id).reconcile()
