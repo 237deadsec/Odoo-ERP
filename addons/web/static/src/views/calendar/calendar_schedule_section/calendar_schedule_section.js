@@ -41,6 +41,14 @@ export class CalendarScheduleSection extends Component {
         return _t("Nothing to schedule");
     }
 
+    _getEventDisplayName(event) {
+        return event.display_name;
+    }
+
+    _getEventClass(event) {
+        return "ps-1";
+    }
+
     openRecord(event) {
         this.props.editRecord({ ...event, title: event.name });
     }
