@@ -2168,6 +2168,7 @@ $o-base-website-values-palette: (
     'breadcrumb-gradient': null,
 
     'header-template': 'default', // 'default' / 'hamburger' / 'vertical' / 'sidebar'
+    'header-content-width': 'container', // 'small' / 'container' / 'full'
     'header-font-size': null, // Default to BS (normal font-size)
     'header-text-color': null, // TODO: should have been put in the color map
     'header-links-style': 'default', // 'default' / 'fill' / 'outline' / 'pills' / 'block' / 'border-bottom' / 'underline' / 'bold'

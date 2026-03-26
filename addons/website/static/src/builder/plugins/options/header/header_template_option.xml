@@ -80,15 +80,15 @@
                 <BuilderButton
                     title.translate="Small"
                     iconImg="'/website/static/src/img/snippets_options/content_width_small.svg'"
-                    actionParam="{ views: ['website.header_width_small'], previewClass: `o_container_small`}"/>
+                    actionParam="{ views: ['website.header_width_small'], previewClass: `o_container_small`, vars: { 'header-content-width': 'small' }, checkVars: false }"/>
                 <BuilderButton
                     title.translate="Regular"
                     iconImg="'/website/static/src/img/snippets_options/content_width_normal.svg'"
-                    actionParam="{ views: [], previewClass: `container`}"/>
+                    actionParam="{ views: [], previewClass: `container`, vars: { 'header-content-width': 'container' }, checkVars: false }"/>
                 <BuilderButton
                     title.translate="Full"
                     iconImg="'/website/static/src/img/snippets_options/content_width_full.svg'"
-                    actionParam="{ views: ['website.header_width_full'], previewClass: `container-fluid`}"/>
+                    actionParam="{ views: ['website.header_width_full'], previewClass: `container-fluid`, vars: { 'header-content-width': 'full' }, checkVars: false }"/>
             </BuilderButtonGroup>
         </BuilderRow>
 
