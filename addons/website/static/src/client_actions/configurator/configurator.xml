@@ -236,6 +236,24 @@
     </div>
 </t>
 
+<t t-name="website.Configurator.SetupStyleScreenPaletteButton">
+    <button type="button"
+        class="btn btn-outline-secondary d-flex w-100 o_setup_style_screen_color_palette p-2 position-relative"
+        t-att-class="{'active': this.state.selectedPalette === palette.name}"
+        t-on-click="() => this.setPalette(palette.name)">
+        <t t-if="palette.name === 'logoPalette'">
+            <div class="o_setup_style_screen_logo_palette_info shadow-sm position-absolute top-0 start-100 translate-middle d-inline-flex align-items-center justify-content-center rounded-circle border bg-light p-1"
+                data-tooltip="Palette extracted from your logo">
+                <i class="fa fa-eyedropper"/>
+            </div>
+        </t>
+        <t t-foreach="[1, 2, 3, 4, 5]" t-as="i" t-key="i">
+            <span class="flex-grow-1 border rounded"
+                t-attf-style="background-color: {{(palette and palette['color' + i]) || 'transparent'}};"/>
+        </t>
+    </button>
+</t>
+
 <t t-name="website.Configurator.SetupStyleScreen">
     <div class="o_configurator_screen o_setup_style_screen h-100 d-flex flex-column overflow-hidden">
         <div class="o_configurator_screen_content h-100 overflow-hidden">
@@ -247,28 +265,67 @@
                                 <b>Style</b>
                             </div>
                             <div class="mb-5">
+                                <h3><b>Logo</b></h3>
+                                <button class="btn btn-outline-secondary w-100 p-2 position-relative"
+                                    t-att-class="this.state.logo ? 'bg-transparent' : 'bg-100'"
+                                    t-on-click="this.uploadLogo">
+                                    <input type="file" class="d-none"
+                                        t-on-change="this.onLogoChange" name="logo_selection"
+                                        t-custom-ref="logoSelectionInput" accept="image/*"/>
+                                    <div t-att-class="{'invisible': this.state.logo}">
+                                        <i class="fa fa-cloud-upload fa-2x"></i>
+                                        <p class="text-muted m-0">Upload your logo</p>
+                                    </div>
+                                    <t t-if="this.state.logo">
+                                        <div class="position-absolute top-0 bottom-0 end-0 start-0 py-1 px-4">
+                                            <img class="h-100" t-attf-src="{{this.state.logo}}" alt="Logo"/>
+                                        </div>
+                                        <i class="fa fa-trash text-danger position-absolute top-0 end-0 pe-1 pt-1"
+                                            t-on-click="this.removeLogo"/>
+                                    </t>
+                                </button>
+                            </div>
+                            <div class="mb-5">
                                 <h3><b>Colors</b></h3>
                                 <div class="row g-3">
-                                    <t t-foreach="this.state.recommendedPalettes || []" t-as="palette" t-key="palette">
+                                    <t t-foreach="this.getFeaturedPalettes()" t-as="palette" t-key="palette.name">
                                         <div class="col-6">
-                                            <button
-                                                type="button"
-                                                t-att-class="'w-100 text-start p-1' + (this.state.selectedPalette === palette ? ' active' : '')"
-                                                t-on-click="() => this.setPalette(palette)"
-                                            >
-                                                <div t-att-style="'background-color: ' + ((this.state.palettes[palette] and this.state.palettes[palette].color1) || 'transparent')"></div>
-                                                <div t-att-style="'background-color: ' + ((this.state.palettes[palette] and this.state.palettes[palette].color2) || 'transparent')"></div>
-                                                <div t-att-style="'background-color: ' + ((this.state.palettes[palette] and this.state.palettes[palette].color3) || 'transparent')"></div>
-                                                <div t-att-style="'background-color: ' + ((this.state.palettes[palette] and this.state.palettes[palette].color4) || 'transparent')"></div>
-                                                <div t-att-style="'background-color: ' + ((this.state.palettes[palette] and this.state.palettes[palette].color5) || 'transparent')"></div>
-                                            </button>
+                                            <t t-call="website.Configurator.SetupStyleScreenPaletteButton"/>
                                         </div>
                                     </t>
-                                    <a href="#" class="text-center"><b>Show More</b></a>
+                                    <a href="#" class="text-center" type="button" data-bs-toggle="offcanvas"
+                                        data-bs-target="#colorPanel" aria-controls="colorPanel">
+                                        <b>Show More</b>
+                                    </a>
                                 </div>
                             </div>
-                            <div>
-                                <h3>Colors</h3>   
+                            <div class="offcanvas offcanvas-start shadow bg-white" tabindex="-1"
+                                id="colorPanel" aria-labelledby="colorPanelLabel" data-bs-backdrop="false">
+                                <div class="offcanvas-header pb-0">
+                                    <button type="button" class="btn-close" data-bs-dismiss="offcanvas"
+                                        aria-label="Close"></button>
+                                </div>
+                                <div class="offcanvas-body pt-0">
+                                    <div class="o_configurator_typing_text mb-4">Change <b>Colors</b></div>
+                                    <p class="text-muted mb-2">Recommended</p>
+                                    <div class="row g-3 mb-4">
+                                        <t t-foreach="this.state.recommendedPalettes || []" t-as="palette" t-key="palette.name">
+                                            <div class="col-6">
+                                                <t t-call="website.Configurator.SetupStyleScreenPaletteButton"/>
+                                            </div>
+                                        </t>
+                                    </div>
+                                    <t t-foreach="this.getOtherPaletteSections()" t-as="section" t-key="section.id">
+                                        <p class="text-muted mb-2" t-esc="section.label"/>
+                                        <div class="row g-3 mb-4">
+                                            <t t-foreach="section.palettes" t-as="palette" t-key="palette.name">
+                                                <div class="col-6">
+                                                    <t t-call="website.Configurator.SetupStyleScreenPaletteButton"/>
+                                                </div>
+                                            </t>
+                                        </div>
+                                    </t>
+                                </div>
                             </div>
                             <div class="mb-5">
                                 <h3><b>Font</b></h3>
@@ -277,8 +334,8 @@
                                         <div class="col-6">
                                             <button
                                                 type="button"
-                                                class="w-100 h-100 text-start p-3"
-                                                t-att-class="'btn btn-outline-secondary' + (this.state.selectedFont === font ? ' active' : '')"
+                                                class="btn btn-outline-secondary w-100 h-100 text-start p-3"
+                                                t-att-class="{'active': this.state.selectedFont === font}"
                                                 t-on-click="() => this.setFont(font)"
                                             >
                                                 <h4 class="mb-1" t-att-style="'font-family: ' + (this.state.fonts[font] and this.state.fonts[font]['headings'])">

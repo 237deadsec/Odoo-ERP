@@ -49,44 +49,76 @@ export const WEBSITE_PURPOSES = {
     5: { id: 5, label: _t("schedule appointments"), name: "schedule_appointments" },
 };
 
-export const PALETTE_NAMES = [
-    "default-light-1",
-    "default-light-2",
-    "default-light-4",
-    "default-light-3",
-    "default-light-5",
-    "default-24",
-    "default-light-7",
-    "default-light-6",
-    "default-light-11",
-    "default-light-14",
-    "default-light-8",
-    "default-6",
-    "default-7",
-    "default-8",
-    "default-9",
-    "default-23",
-    "default-25",
-    "default-12",
-    "default-14",
-    "default-22",
-    "default-15",
-    "default-16",
-    "default-17",
-    "default-light-10",
-    "default-19",
-    "default-20",
-    "default-5",
-    "default-4",
-    "default-light-9",
-    "default-2",
-    "default-light-13",
-    "default-27",
-    "default-light-12",
-    "default-1",
-    "default-28",
-    "default-21",
+export const PALETTE_SECTIONS = [
+    {
+        id: "neutral",
+        label: _t("Neutral"),
+        names: [
+            "default-light-13",
+            "default-light-12",
+            "default-23",
+            "default-14",
+            "default-27",
+            "default-1",
+            "default-28",
+            "default-21",
+        ],
+    },
+    {
+        id: "airy",
+        label: _t("Airy"),
+        names: [
+            "default-light-2",
+            "default-light-4",
+            "default-light-3",
+            "default-light-10",
+            "default-light-5",
+            "default-light-7",
+            "default-light-6",
+            "default-light-8",
+            "default-light-1",
+            "default-24",
+        ],
+    },
+    {
+        id: "sophisticated",
+        label: _t("Sophisticated"),
+        names: [
+            "default-light-11",
+            "default-7",
+            "default-25",
+            "default-12",
+            "default-22",
+            "default-15",
+            "default-17",
+            "default-20",
+        ],
+    },
+    {
+        id: "vibrant",
+        label: _t("Vibrant"),
+        names: [
+            "default-6",
+            "default-8",
+            "default-9",
+            "default-10",
+            "default-11",
+            "default-13",
+            "default-3",
+            "default-16",
+            "default-18",
+            "default-19",
+            "default-26",
+            "default-5",
+            "default-4",
+            "default-light-9",
+            "default-2",
+            "default-light-14",
+        ],
+    },
 ];
+
+export const PALETTE_NAMES = PALETTE_SECTIONS.flatMap((section) => section.names);
 
 // Attributes for which background color should be retrieved
 // from CSS and added in each palette.
@@ -408,8 +440,8 @@ export class PaletteSelectionScreen extends Component {
             await this._removeAttachments([this.state.logoAttachmentId]);
         }
         this.state.changeLogo();
-        // Remove recommended palette.
-        this.state.setRecommendedPalette();
+        // Remove logo palette.
+        this.state.setLogoPalette();
     }
 
     async changeLogo() {
@@ -462,7 +494,7 @@ export class PaletteSelectionScreen extends Component {
             [img],
             { mitigate: 255 }
         );
-        this.state.setRecommendedPalette(color1, color2);
+        this.state.setLogoPalette(color1, color2);
     }
 
     selectPalette(paletteName) {
@@ -519,18 +551,8 @@ export class ApplyConfiguratorScreen extends Component {
                 selectedFeatures: selectedFeatures,
                 showWaitingMessages: true,
             });
-            let selectedPalette = this.state.selectedPalette.name;
-            if (!selectedPalette) {
-                selectedPalette = [
-                    this.state.selectedPalette.color1,
-                    this.state.selectedPalette.color2,
-                    this.state.selectedPalette.color3,
-                    this.state.selectedPalette.color4,
-                    this.state.selectedPalette.color5,
-                ];
-            }
             const resp = await attemptConfiguratorApply(
-                this.getConfigurationData(selectedFeatures, selectedPalette, themeName)
+                this.getConfigurationData(selectedFeatures, this.state.selectedPalette, themeName)
             );
 
             this.props.clearStorage();
@@ -552,7 +574,10 @@ export class ApplyConfiguratorScreen extends Component {
             selected_features: selectedFeatures,
             industry_id: this.state.selectedIndustry.id,
             industry_name: this.state.selectedIndustry.label.toLowerCase(),
-            selected_palette: selectedPalette,
+            selected_palette:
+                selectedPalette === "logoPalette"
+                    ? [1, 2, 3, 4, 5].map((i) => this.state.logoPalette[`color${i}`])
+                    : selectedPalette,
             theme_name: themeName,
             website_purpose:
                 WEBSITE_PURPOSES[this.state.selectedPurpose || this.state.formerSelectedPurpose]
@@ -651,8 +676,12 @@ export class ThemeSelectionScreen extends ApplyConfiguratorScreen {
 
     async chooseTheme(themeName) {
         this.state.previewIsLoading = true;
+        if (this.state.selectedTheme !== themeName) {
+            this.state.recommendedPalettes = undefined;
+            this.state.featuredPaletteNames = [];
+            this.state.selectedPalette = undefined;
+        }
         this.state.selectedTheme = themeName;
-        this.state.recommendedPalettes = undefined;
         this.props.navigate(ROUTES.setupStyleScreen);
     }
 
@@ -688,6 +717,8 @@ export class SetupStyleScreen extends ApplyConfiguratorScreen {
         this.state = useStore();
         this.previewDevice = useState({ value: "desktop" });
         this.previewIframeRef = useRef("previewIframe");
+        this.logoInputRef = useRef("logoSelectionInput");
+
         onWillStart(async () => {
             this.state.previewIsLoading = true;
             if (!this.state.selectedTheme) {
@@ -696,11 +727,156 @@ export class SetupStyleScreen extends ApplyConfiguratorScreen {
         });
     }
 
+    uploadLogo() {
+        this.logoInputRef.el.click();
+    }
+
+    /**
+     * Removes the previously uploaded logo.
+     *
+     * @param {Event} ev
+     */
+    async removeLogo(ev) {
+        ev.stopPropagation();
+        // Permit to trigger onChange even with the same file.
+        this.logoInputRef.el.value = "";
+        if (this.state.logoAttachmentId) {
+            await this._removeAttachments([this.state.logoAttachmentId]);
+        }
+        this.state.changeLogo();
+        // Remove the logo palette and fill the gap with recommended ones.
+        this.state.setLogoPalette();
+        this.state.featuredPaletteNames = this.completeFeaturedPaletteNames(
+            this.state.featuredPaletteNames.filter((paletteName) => paletteName !== "logoPalette")
+        );
+        if (this.state.selectedPalette === "logoPalette" && this.state.featuredPaletteNames[0]) {
+            await this.setPalette(this.state.featuredPaletteNames[0]);
+        } else {
+            this.setPreviewLogo();
+        }
+    }
+
+    async onLogoChange() {
+        const logoSelectInput = this.logoInputRef.el;
+        if (logoSelectInput.files.length === 1) {
+            const previousLogoAttachmentId = this.state.logoAttachmentId;
+            const file = logoSelectInput.files[0];
+            if (file.size > 2500000) {
+                this.notification.add(
+                    _t("The logo is too large. Please upload a logo smaller than 2.5 MB."),
+                    {
+                        title: file.name,
+                        type: "warning",
+                    }
+                );
+                return;
+            }
+            const data = await getDataURLFromFile(file);
+            const attachment = await rpc("/web_editor/attachment/add_data", {
+                name: "logo",
+                data: data.split(",")[1],
+                is_image: true,
+            });
+            if (!attachment.error) {
+                if (previousLogoAttachmentId) {
+                    await this._removeAttachments([previousLogoAttachmentId]);
+                }
+                this.state.changeLogo(data, attachment.id);
+                await this.updateLogoPalette();
+                if (this.state.selectedPalette === "logoPalette") {
+                    await this.setPalette("logoPalette");
+                } else {
+                    this.setPreviewLogo();
+                }
+            } else {
+                this.notification.add(attachment.error, {
+                    title: file.name,
+                });
+            }
+        }
+    }
+
+    setPreviewLogo(iframeDoc = this.previewIframeRef.el?.contentDocument) {
+        if (!iframeDoc?.body) {
+            return;
+        }
+        for (const imgEl of iframeDoc.querySelectorAll(
+            'a[data-name="Navbar Logo"] img, a.navbar-brand.logo img'
+        )) {
+            if (!imgEl.dataset.previewOriginalSrc) {
+                imgEl.dataset.previewOriginalSrc = imgEl.getAttribute("src") || "";
+            }
+            imgEl.src = this.state.logo || imgEl.dataset.previewOriginalSrc;
+        }
+    }
+
+    async updateLogoPalette() {
+        let img = this.state.logo;
+        if (img.startsWith("data:image/svg+xml")) {
+            img = await svgToPNG(img);
+        }
+        if (img.startsWith("data:image/webp")) {
+            img = await webpToPNG(img);
+        }
+        img = img.split(",")[1];
+        const [color1, color2] = await this.orm.call(
+            "base.document.layout",
+            "extract_image_primary_secondary_colors",
+            [img],
+            { mitigate: 255 }
+        );
+        this.state.setLogoPalette(color1, color2);
+        // Logo colors are always featured first when available.
+        this.updateFeaturedPaletteNames("logoPalette");
+    }
+
+    /**
+     * Removes the attachments from the DB.
+     *
+     * @private
+     * @param {Array<number>} ids the attachment ids to remove
+     */
+    async _removeAttachments(ids) {
+        rpc("/html_editor/attachment/remove", { ids: ids });
+    }
+
     changeTheme() {
         this.props.navigate(ROUTES.themeSelectionScreen);
     }
 
-    getPalettes() {
+    // When logo is removed => Fill missing featured slots with recommended
+    // palettes, in order.
+    completeFeaturedPaletteNames(featuredPaletteNames) {
+        for (const palette of this.state.recommendedPalettes || []) {
+            if (featuredPaletteNames.length >= 4) {
+                break;
+            }
+            if (!featuredPaletteNames.includes(palette.name)) {
+                featuredPaletteNames.push(palette.name);
+            }
+        }
+        return featuredPaletteNames;
+    }
+
+    // Keep featured palettes ordered by recent user actions.
+    // If logo palette is added, drop the last non-active palette.
+    updateFeaturedPaletteNames(paletteName, position = 0) {
+        const featuredPaletteNames = this.state.featuredPaletteNames.filter(
+            (featuredPaletteName) => featuredPaletteName !== paletteName
+        );
+        featuredPaletteNames.splice(position, 0, paletteName);
+        if (featuredPaletteNames.length > 4) {
+            for (let index = featuredPaletteNames.length - 1; index >= 0; index--) {
+                if (featuredPaletteNames[index] !== this.state.selectedPalette) {
+                    featuredPaletteNames.splice(index, 1);
+                    break;
+                }
+            }
+        }
+        this.state.featuredPaletteNames = featuredPaletteNames;
+    }
+
+    initializePalettesFromPreview() {
         const iframeDoc = this.previewIframeRef.el?.contentDocument;
         const iframeRoot = iframeDoc?.documentElement;
         if (!iframeRoot) {
@@ -708,36 +884,91 @@ export class SetupStyleScreen extends ApplyConfiguratorScreen {
         }
         const style = getComputedStyle(iframeRoot);
         const mainPalette = this.cleanValue(style.getPropertyValue("--color-palettes-name"));
-        const options = style
-            .getPropertyValue("--options-color-palettes-name")
+        const recommendedPalettes = style
+            .getPropertyValue("--recommended-palette-names")
             .replace(/[()]/g, "")
             .split(",")
             .map((value) => this.cleanValue(value))
             .filter(Boolean);
-        this.state.recommendedPalettes = options.length ? options : [mainPalette].filter(Boolean);
-        if (
-            !this.state.selectedPalette ||
-            !this.state.recommendedPalettes.includes(this.state.selectedPalette)
-        ) {
-            this.state.selectedPalette =
-                mainPalette && this.state.recommendedPalettes.includes(mainPalette)
-                    ? mainPalette
-                    : this.state.recommendedPalettes[0];
+        // Read the theme recommendations from the preview CSS.
+        this.state.recommendedPalettes = (
+            recommendedPalettes.length ? recommendedPalettes : [mainPalette].filter(Boolean)
+        ).map((paletteName) => this.state.palettes[paletteName]);
+        // Preserve the current featured order across reloads and page refreshes.
+        this.state.featuredPaletteNames = this.completeFeaturedPaletteNames(
+            this.state.featuredPaletteNames.length
+                ? [...this.state.featuredPaletteNames]
+                : this.state.recommendedPalettes.slice(0, 4).map((palette) => palette.name)
+        );
+        if (this.state.logoPalette) {
+            this.updateFeaturedPaletteNames("logoPalette");
+        }
+        // Keep the selected swatch aligned with the palette currently shown
+        // in the preview.
+        if (this.state.selectedPalette !== "logoPalette") {
+            this.state.selectedPalette = mainPalette || this.state.recommendedPalettes[0]?.name;
         }
     }
 
-    async setPalette(palette) {
-        this.state.selectedPalette = palette;
+    getFeaturedPalettes() {
+        return this.state.featuredPaletteNames.map((paletteName) =>
+            paletteName === "logoPalette"
+                ? { name: "logoPalette", ...(this.state.logoPalette || {}) }
+                : this.state.palettes[paletteName]
+        );
+    }
+
+    getOtherPaletteSections() {
+        const recommendedPaletteNames = new Set(
+            (this.state.recommendedPalettes || []).map((palette) => palette.name)
+        );
+        return PALETTE_SECTIONS.map((section) => ({
+            id: section.id,
+            label: section.label,
+            palettes: section.names
+                .filter((paletteName) => !recommendedPaletteNames.has(paletteName))
+                .map((paletteName) => this.state.palettes[paletteName]),
+        })).filter((section) => section.palettes.length);
+    }
+
+    reloadPreview() {
+        this.state.previewIsLoading = true;
+        const iframe = this.previewIframeRef.el;
+        if (iframe) {
+            iframe.src = `${this.previewUrl}&preview_ts=${Date.now()}`;
+        }
+    }
+
+    async setPalette(paletteName) {
+        this.state.selectedPalette = paletteName;
+        if (!this.state.featuredPaletteNames.includes(paletteName)) {
+            // Keep the logo palette first if it is already featured.
+            this.updateFeaturedPaletteNames(
+                paletteName,
+                this.state.featuredPaletteNames[0] === "logoPalette" ? 1 : 0
+            );
+        }
         this.state.previewIsLoading = true;
         await this.orm.silent.call("website.assets", "make_scss_customization", [
             "/website/static/src/scss/options/user_values.scss",
-            { "color-palettes-name": `'${palette}'` },
+            {
+                "color-palettes-name":
+                    paletteName === "logoPalette" ? "'base-1'" : `'${paletteName}'`,
+            },
         ]);
-        await rpc("/website/theme_customize_bundle_reload");
-        const iframe = this.previewIframeRef.el;
-        if (iframe) {
-            iframe.src = `${this.previewUrl}&palette_ts=${Date.now()}`;
+        if (paletteName === "logoPalette") {
+            await this.orm.silent.call("website.assets", "make_scss_customization", [
+                "/website/static/src/scss/options/colors/user_color_palette.scss",
+                Object.fromEntries(
+                    [1, 2, 3, 4, 5].map((i) => [
+                        `o-color-${i}`,
+                        this.state.logoPalette[`color${i}`],
+                    ])
+                ),
+            ]);
         }
+        await rpc("/website/theme_customize_bundle_reload");
+        this.reloadPreview();
     }
 
     cleanValue(value) {
@@ -860,10 +1091,11 @@ export class SetupStyleScreen extends ApplyConfiguratorScreen {
         const iframeDoc = this.previewIframeRef.el?.contentDocument;
         if (iframeDoc) {
             this.deactivatePreviewInteractions(iframeDoc);
+            this.setPreviewLogo(iframeDoc);
             this.getFonts();
             this.applyPreviewFont();
             if (!this.state.recommendedPalettes?.length) {
-                this.getPalettes();
+                this.initializePalettesFromPreview();
             }
         }
         this.state.previewIsLoading = false;
@@ -947,8 +1179,7 @@ export class Store {
      * @returns {string | false}
      */
     getSelectedPaletteName() {
-        const palette = this.selectedPalette;
-        return palette ? palette.name || "recommendedPalette" : false;
+        return this.selectedPalette || false;
     }
 
     //-------------------------------------------------------------------------
@@ -997,11 +1228,7 @@ export class Store {
     }
 
     selectPalette(paletteName) {
-        if (paletteName === "recommendedPalette") {
-            this.selectedPalette = this.recommendedPalette;
-        } else {
-            this.selectedPalette = this.palettes[paletteName];
-        }
+        this.selectedPalette = paletteName;
     }
 
     toggleFeature(featureId) {
@@ -1010,12 +1237,12 @@ export class Store {
         feature.selected = !feature.selected || isModuleInstalled;
     }
 
-    setRecommendedPalette(color1, color2) {
+    setLogoPalette(color1, color2) {
         if (color1 && color2) {
             if (color1 === color2) {
                 color2 = mixCssColors("#FFFFFF", color1, 0.2);
             }
-            const recommendedPalette = {
+            const logoPalette = {
                 color1: color1,
                 color2: color2,
                 color3: mixCssColors("#FFFFFF", color2, 0.9),
@@ -1023,13 +1250,13 @@ export class Store {
                 color5: mixCssColors(color1, "#000000", 0.125),
             };
             CUSTOM_BG_COLOR_ATTRS.forEach((attr) => {
-                recommendedPalette[attr] = recommendedPalette[this.defaultColors[attr]];
+                logoPalette[attr] = logoPalette[this.defaultColors[attr]];
             });
-            this.recommendedPalette = recommendedPalette;
+            this.logoPalette = logoPalette;
         } else {
-            this.recommendedPalette = undefined;
+            this.logoPalette = undefined;
         }
-        this.selectedPalette = this.recommendedPalette;
+        // Keep the extracted logo palette available without changing selection.
     }
 
     updateRecommendedThemes(themes) {
@@ -1173,7 +1400,9 @@ export class Configurator extends Component {
             .split(/[,\s]+/)
             .map((name) => name.trim().replace(/^['"]|['"]$/g, ""))
             .filter(Boolean);
+
         const allPaletteNames = paletteNames.length ? paletteNames : PALETTE_NAMES;
+
         allPaletteNames.forEach((paletteName) => {
             const palette = {
                 name: paletteName,
@@ -1192,7 +1421,12 @@ export class Configurator extends Component {
 
         const localState = JSON.parse(sessionStorage.getItem(this.storageItemName));
         if (localState) {
-            return Object.assign(r, { ...localState, palettes, themes: [] });
+            return Object.assign(r, {
+                featuredPaletteNames: [],
+                ...localState,
+                palettes,
+                themes: [],
+            });
         }
 
         const features = {};
@@ -1222,7 +1456,8 @@ export class Configurator extends Component {
             selectedPalette: undefined,
             selectedTheme: undefined,
             previewIsLoading: false,
-            recommendedPalette: undefined,
+            featuredPaletteNames: [],
+            logoPalette: undefined,
             defaultColors: defaultColors,
             palettes: palettes,
             features: features,
@@ -1243,7 +1478,8 @@ export class Configurator extends Component {
             selectedPurpose: state.selectedPurpose,
             formerSelectedPurpose: state.formerSelectedPurpose,
             selectedType: state.selectedType,
-            recommendedPalette: state.recommendedPalette,
+            featuredPaletteNames: state.featuredPaletteNames,
+            logoPalette: state.logoPalette,
         });
         sessionStorage.setItem(this.storageItemName, newState);
     }
