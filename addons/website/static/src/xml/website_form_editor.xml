@@ -282,7 +282,7 @@
                         />
                     </t>
                 </select>
-                <div class="s_website_form_m2m_pills_container form-select dropdown-toggle d-flex flex-wrap align-items-center gap-1" data-bs-toggle="dropdown" data-bs-auto-close="outside" role="button">
+                <div class="s_website_form_m2m_pills_container form-select d-flex flex-wrap align-items-center gap-1" data-bs-toggle="dropdown" data-bs-auto-close="outside" role="button">
                     <span class="s_website_form_m2m_placeholder text-muted" t-out="field.placeholder || 'Select options...'"/>
                 </div>
                 <div class="dropdown-menu w-100 py-0">

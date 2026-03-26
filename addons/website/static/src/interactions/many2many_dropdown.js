@@ -52,8 +52,7 @@ export class Many2ManyDropdownInteraction extends Interaction {
             }
             for (const option of selectedOptions) {
                 const pill = document.createElement("span");
-                pill.className =
-                    "s_website_form_m2m_pill badge rounded-pill text-bg-primary d-flex align-items-center gap-1";
+                pill.className = "s_website_form_m2m_pill badge rounded-pill text-bg-primary";
                 pill.dataset.value = option.value;
 
                 const text = document.createElement("span");
@@ -61,8 +60,7 @@ export class Many2ManyDropdownInteraction extends Interaction {
                 pill.appendChild(text);
 
                 const removeBtn = document.createElement("i");
-                removeBtn.className =
-                    "s_website_form_m2m_pill_remove fa fa-times ms-1 cursor-pointer";
+                removeBtn.className = "fa fa-times ms-1 cursor-pointer";
                 pill.appendChild(removeBtn);
 
                 placeholderEl.insertAdjacentElement("beforebegin", pill);
