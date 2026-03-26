@@ -114,7 +114,13 @@ class Website(models.CachedModel):
 
     @property
     def _cached_data_fields(self):
-        return [f.name for f in self._fields.values() if f.name != 'id' and f.prefetch is True and not f.groups]
+        return [
+            f.name
+            for f in self._fields.values()
+            if f.name != 'id'
+            if f.prefetch is True
+            if not f.groups
+        ]
 
     @tools.ormcache(cache='default')
     def _cached_data(self):
