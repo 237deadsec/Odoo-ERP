@@ -313,21 +313,21 @@ class IrHttp(models.AbstractModel):
     def _get_current_fallback_website_id(self, domain_name):
         """Get the current website id.
 
-        First find the website for which the configured `domain` (after
+        First find the website for which the configured ``domain`` (after
         ignoring a potential scheme) is equal to the given
-        `domain_name`. If a match is found, return it immediately.
+        ``domain_name``. If a match is found, return it immediately.
 
-        If there is no website found for the given `domain_name`, either
-        fallback to the first found website (no matter its `domain`) or return
-        False depending on the `fallback` parameter.
+        If there is no website found for the given ``domain_name``, either
+        fallback to the first found website (no matter its ``domain``) or return
+        False depending on the ``fallback`` parameter.
 
         :param domain_name: the domain for which we want the website.
-            In regard to the `url_parse` method, only the `netloc` part should
-            be given here, no `scheme`.
+            In regard to the ``parse_url`` method, only the ``netloc`` part
+            should be given here, no ``scheme``.
         :type domain_name: string
 
         :return: id of the found website, or False if no website is found and
-            `fallback` is False
+            ``fallback`` is False
         :rtype: int or False
         """
         #    http://example.com:8042/over/there?name=ferret#nose
@@ -341,8 +341,8 @@ class IrHttp(models.AbstractModel):
         # http://localhost:8080/hẞello => http://localhost/hẞello
 
         def _filter_domain(website, domain_name, ignore_port=False):
-            """Ignore `scheme` from the `domain`, just match the `netloc` which
-            is host:port in the version of `url_parse` we use."""
+            """Ignore ``scheme`` from the ``domain``, just match the ``netloc``
+            which is host:port in the version of ``parse_url`` we use."""
             url1 = parse_url(website.domain)
             url2 = parse_url(domain_name)
             if ignore_port:
@@ -354,7 +354,7 @@ class IrHttp(models.AbstractModel):
 
         # Filter for the exact domain (to filter out potential subdomains) due
         # to the use of ilike.
-        # `domain_name` could be an empty string, in that case multiple website
+        # ``domain_name` could be an empty string, in that case multiple website
         # without a domain will be returned
         websites = existings.filtered(lambda w: _filter_domain(w, domain_name))
         # If there is no domain matching for the given port, ignore the port.
