@@ -3,7 +3,7 @@
 from odoo.tests import HttpCase, tagged
 from odoo.tools import mute_logger
 
-from odoo.addons.base.tests.common import BaseUsersCommon, HttpCaseWithUserPortal
+from odoo.addons.base.tests.common import BaseUsersCommon, HttpCaseWithUserPortal, TransactionCase
 from odoo.addons.sale.tests.common import SaleCommon
 
 
@@ -110,3 +110,69 @@ class TestSaleSignature(HttpCaseWithUserPortal):
         )
 
         self.start_tour("/", 'sale_signature', login="portal")
+
+
+@tagged('post_install', '-at_install')
+class TestSaleOrderNotificationButton(TransactionCase):
+    """Test the final rendering context to ensure the button is properly translated
+    for each recipient's language, checking both the 'View' and the type_name. """
+
+    @classmethod
+    def setUpClass(cls):
+        super().setUpClass()
+        cls.env['res.lang']._activate_lang('fr_FR')
+        cls.partner_en = cls.env['res.partner'].create({
+            'name': 'English Customer',
+            'lang': 'en_US',
+            'email': 'en@example.com',
+        })
+        cls.partner_fr = cls.env['res.partner'].create({
+            'name': 'French Customer',
+            'lang': 'fr_FR',
+            'email': 'fr@example.com',
+        })
+        cls.sale_order = cls.env['sale.order'].create({
+            'partner_id': cls.partner_en.id,
+        })
+        cls.sale_order.action_confirm()
+        cls.message = cls.env['mail.message'].create({
+            'model': 'sale.order',
+            'res_id': cls.sale_order.id,
+            'body': 'Testing button translation',
+            'message_type': 'comment',
+        })
+
+    def test_notification_button_translation(self):
+        recipients_data = [
+            {'id': self.partner_en.id, 'lang': 'en_US', 'type': 'customer', 'notif': 'email',
+             'groups': []},
+            {'id': self.partner_fr.id, 'lang': 'fr_FR', 'type': 'follower', 'notif': 'email',
+             'groups': []},
+        ]
+
+        iterator = self.sale_order._notify_get_classified_recipients_iterator(
+            message=self.message,
+            recipients_data=recipients_data,
+            msg_vals={'model': 'sale.order'}
+        )
+        results = {lang: group for lang, render_values, group in iterator}
+
+        button_en = results['en_US'].get('button_access', {}).get('title', '')
+        button_fr = results['fr_FR'].get('button_access', {}).get('title', '')
+
+        self.assertNotEqual(
+            button_en,
+            button_fr,
+            "The button text is identical, the ORM cache was not properly cleaned."
+        )
+
+        self.assertEqual(
+            button_en,
+            "View Sales Order",
+            f"Expected 'View Sales Order', got '{button_en}'"
+        )
+        self.assertEqual(
+            button_fr,
+            "Voir Commande client",
+            f"Expected 'Voir Commande client', got '{button_fr}'"
+        )
