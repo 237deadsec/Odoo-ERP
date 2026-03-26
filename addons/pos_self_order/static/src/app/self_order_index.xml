@@ -35,6 +35,9 @@
             <t t-set-slot="stand_number" route="`/pos-self/${selfOrder.config.id}/stand_number`">
                 <StandNumberPage />
             </t>
+            <t t-set-slot="guest_count" route="`/pos-self/${selfOrder.config.id}/guest_count`">
+                <GuestCountPage />
+            </t>
             <t t-set-slot="orderHistory" route="`/pos-self/${selfOrder.config.id}/orders`">
                 <OrdersHistoryPage />
             </t>
