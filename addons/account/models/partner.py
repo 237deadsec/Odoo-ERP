@@ -1016,9 +1016,8 @@ class ResPartner(models.Model):
             [('company_id', '=', False)],
         ])
         for customer_values in customer_values_list:
+            partner = None
             for plan in search_plan:
-                break_loop = False
-
                 plan_values = plan(customer_values)
                 if not plan_values:
                     continue
@@ -1035,7 +1034,6 @@ class ResPartner(models.Model):
                     if cache_key in cache:
                         if partner := cache[cache_key]:
                             customer_values['customer'] = partner
-                            break_loop = True
                             break
                         else:
                             continue
@@ -1052,17 +1050,14 @@ class ResPartner(models.Model):
                             **criteria,
                             'static_domain': static_domain,
                         })
-                    else:
-                        partner = None
 
                     if partner:
                         if cache_key:
                             cache[cache_key] = partner
                         customer_values['customer'] = partner
-                        break_loop = True
                         break
 
-                if break_loop:
+                if partner:
                     break
 
     @api.model

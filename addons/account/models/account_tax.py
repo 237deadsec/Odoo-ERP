@@ -4370,7 +4370,12 @@ class AccountTax(models.Model):
             )
             return self.env['account.tax'].browse(predicted_tax_ids).filtered_domain(domain)[:1]
 
-        return {'criteria': [{'search_method': search_predictive}]}
+        return {
+            'criteria': [{
+                'search_method': search_predictive,
+                'cache_key': frozendict(invoice_predictive),
+            }],
+        }
 
     @api.model
     def _import_retrieve_tax_from_price_include_exclude(self, tax_values):
@@ -4410,8 +4415,7 @@ class AccountTax(models.Model):
                 orders.insert(0, 'ubl_cii_tax_category_code')
 
             for plan in search_plan:
-                break_loop = False
-
+                tax = None
                 plan_values = plan(tax_values)
                 if not plan_values:
                     continue
@@ -4429,7 +4433,6 @@ class AccountTax(models.Model):
                     if cache_key in cache:
                         if tax := cache[cache_key]:
                             tax_values['tax'] = tax
-                            break_loop = True
                             break
                         else:
                             continue
@@ -4442,17 +4445,14 @@ class AccountTax(models.Model):
                             **criteria,
                             'static_domain': expression.AND([tax_domain, static_domain]),
                         })
-                    else:
-                        tax = None
 
                     if tax:
                         if cache_key:
                             cache[cache_key] = tax
                         tax_values['tax'] = tax
-                        break_loop = True
                         break
 
-                if break_loop:
+                if tax:
                     break
 
 

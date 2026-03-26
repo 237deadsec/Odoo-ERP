@@ -2040,7 +2040,7 @@ class AccountEdiUBL(models.AbstractModel):
         if invoice.move_type != move_type:
             invoice.move_type = move_type
 
-            if move_type in ('out_refund', 'in_refund'):
+            if is_refund:
                 logs.append(_("The invoice has been converted into a credit note and the quantities have been reverted."))
 
     def _import_ubl_invoice_add_customer_values(self, collected_values):
@@ -2133,7 +2133,7 @@ class AccountEdiUBL(models.AbstractModel):
         partner_create_values = self._import_ubl_prepare_missing_customer_create_values(collected_values)
         customer = self.env['res.partner'].create(partner_create_values)
         country = customer.country_id
-        if vat and customer._run_vat_test(vat, country, customer.is_company):
+        if customer._run_vat_test(vat, country, customer.is_company):
             customer.vat = vat
         logs.append(_("Could not retrieve a partner corresponding to '%s'. A new partner was created.", name))
         customer_values['customer'] = customer
@@ -2381,7 +2381,6 @@ class AccountEdiUBL(models.AbstractModel):
                 'reason_code': reason_code,
                 'multiplier_factor_numeric': float(multiplier_factor_numeric_str) if multiplier_factor_numeric_str else None,
                 'tax_percentage': percentage,
-                'tax_category_code': category_code,
                 'charge_indicator': charge_indicator,
             }
             if charge_indicator.lower() == 'true':
@@ -2462,6 +2461,7 @@ class AccountEdiUBL(models.AbstractModel):
     def _import_ubl_invoice_line_add_price_unit_quantity_discount(self, collected_values):
         file_document_sign = collected_values['file_document_sign']
         line_tree = collected_values['line_tree']
+        currency = collected_values['currency_values']['currency']
 
         line_extension_amount_str = line_tree.findtext('.//{*}LineExtensionAmount')
         price_amount_str = line_tree.findtext('.//{*}Price/{*}PriceAmount')
@@ -2514,7 +2514,7 @@ class AccountEdiUBL(models.AbstractModel):
         ):
             price_unit = subtotal
             quantity = 1.0
-            discount_amount = subtotal - line_extension_amount + total_charges
+            discount_amount = total_allowances
 
             # Combine with the price level. Suppose:
             # line_extension_amount = 1000.0
@@ -2525,7 +2525,7 @@ class AccountEdiUBL(models.AbstractModel):
             # price_unit = 250.0
             # quantity = 5.0
             # discount_amount = 250.0
-            if price_subtotal:
+            if not currency.is_zero(price_subtotal):
                 quantity = subtotal * price_quantity / (price_subtotal - price_discount_amount)
                 price_unit = (subtotal / quantity) + (price_discount_amount / price_quantity)
                 discount_amount += price_discount_amount * quantity / price_quantity
@@ -2536,7 +2536,7 @@ class AccountEdiUBL(models.AbstractModel):
         ):
             quantity = invoiced_quantity
             price_unit = subtotal / quantity
-            discount_amount = subtotal - line_extension_amount + total_charges
+            discount_amount = total_allowances
 
             # Combine with the price level. Suppose:
             # line_extension_amount = 1200.0
@@ -2548,7 +2548,7 @@ class AccountEdiUBL(models.AbstractModel):
             # price_unit = 250.0
             # quantity = 6.0
             # discount_amount = 300.0
-            if price_subtotal:
+            if not currency.is_zero(price_subtotal):
                 price_unit = price_subtotal / price_quantity
                 discount_amount += price_discount_amount * quantity / price_quantity
         else:
@@ -2557,7 +2557,7 @@ class AccountEdiUBL(models.AbstractModel):
             discount_amount = total_allowances
 
             # Combine with the price level.
-            if price_subtotal:
+            if not currency.is_zero(price_subtotal):
                 price_unit = price_subtotal / price_quantity
                 quantity = price_quantity
                 discount_amount += price_discount_amount
@@ -2904,9 +2904,10 @@ class AccountEdiUBL(models.AbstractModel):
     def _import_ubl_invoice_retrieve_products(self, collected_values):
         company = collected_values['company']
         lines_collected_values = collected_values['lines_collected_values']
-        product_values_list = []
-        for line_collected_values in lines_collected_values:
-            product_values_list.append(line_collected_values['product_values'])
+        product_values_list = [
+            line_collected_values['product_values']
+            for line_collected_values in lines_collected_values
+        ]
 
         self.env['product.product']._import_retrieve_product(
             search_plan=self._import_ubl_retrieve_products_search_plan(collected_values),
@@ -2945,7 +2946,7 @@ class AccountEdiUBL(models.AbstractModel):
         for line_collected_values in lines_collected_values:
             to_write = line_collected_values['to_write']
             account_values = line_collected_values['account_values']
-            if not (predictive := account_values.get('invoice_predictive')):
+            if predictive := account_values.get('invoice_predictive'):
                 account = account_values['account'] = self.env['account.move.line']._predict_specific_account(
                     move=predictive['invoice'],
                     name=predictive['name'],
@@ -2961,7 +2962,7 @@ class AccountEdiUBL(models.AbstractModel):
         lines_collected_values = collected_values['lines_collected_values']
 
         # Allowances / charges lines at document level.
-        for sign, allowance_charges in ((1, collected_values['charges']), (-1, collected_values['allowances'])):
+        for allowance_charges in collected_values['charges'] + collected_values['allowances']:
             for allowance_charge in allowance_charges:
                 base_line_kwargs = self._import_ubl_invoice_get_allowance_charge_line_kwargs({
                     **collected_values,
@@ -2981,6 +2982,18 @@ class AccountEdiUBL(models.AbstractModel):
                 if not attempt_tax_values or not attempt_tax_values.get('tax'):
                     continue
 
+                # Suppose price_unit = 19, quantity = 10, discount = 10%
+                # for a total of 190 (before discount) and 171 (after discount).
+                # A charge of 25 is already accounted in 190 and we retrieve a fixed tax of 50 / 10 = 5.
+                # We need now to extract 25 from 190 as:
+                # price_subtotal_before = 171
+                # price_subtotal_after = 171 - 50 = 121
+                # price_unit = 19 - 5 = 14
+                # new_price_subtotal_before_discount = 140
+                # discount = (1 - (121 / 140)) * 100 = 13.5714286%
+                # That way, 14 * 10 * (1 - 0.135714286) = 121.
+                # The fix tax is giving an amount of 50.
+                # 121 + 50 = the original 171 we had at the beginning!
                 price_subtotal_before = to_write['price_unit'] * to_write['quantity'] * (1.0 - to_write['discount'] / 100.0)
                 price_subtotal_after = price_subtotal_before - charge['amount']
                 to_write['price_unit'] -= charge['amount'] / to_write['quantity']
@@ -3164,11 +3177,12 @@ class AccountEdiUBL(models.AbstractModel):
     def _import_ubl_invoice_post_processing(self, collected_values):
         # During the import, fill 'ubl_cii_xml_file' to be retrieved later if necessary.
         invoice = collected_values['invoice']
-        collected_values['file_data']['attachment'].write({
-            'res_field': 'ubl_cii_xml_file',
-            'res_model': invoice._name,
-            'res_id': invoice.id,
-        })
+        if invoice.is_purchase_document(include_receipts=True):
+            collected_values['file_data']['attachment'].write({
+                'res_field': 'ubl_cii_xml_file',
+                'res_model': invoice._name,
+                'res_id': invoice.id,
+            })
 
         # Collect the embedded documents.
         invoice = collected_values['invoice']

@@ -335,7 +335,12 @@ class ProductProduct(models.Model):
             )
             return self.env['product.product'].browse(predicted_product_id).filtered_domain(static_domain)[:1]
 
-        return {'criteria': [{'search_method': search_predictive}]}
+        return {
+            'criteria': [{
+                'search_method': search_predictive,
+                'cache_key': frozendict(invoice_predictive),
+            }],
+        }
 
     @api.model
     def _import_retrieve_product(self, search_plan, company, product_values_list):
@@ -346,10 +351,8 @@ class ProductProduct(models.Model):
             [('company_id', '=', False)],
         ])
         for product_values in product_values_list:
-
+            product = None
             for plan in search_plan:
-                break_loop = False
-
                 plan_values = plan(product_values)
                 if not plan_values:
                     continue
@@ -375,7 +378,6 @@ class ProductProduct(models.Model):
                     if cache_key in cache:
                         if product := cache[cache_key]:
                             product_values['product'] = product
-                            break_loop = True
                             break
                         else:
                             continue
@@ -411,8 +413,13 @@ class ProductProduct(models.Model):
                         product_extra_domain.append(('l10n_hr_kpd_category_id', 'in', (cpv_code_record.id, False)))
                         orders.insert(1, 'l10n_hr_kpd_category_id')
 
+                    product_domain = expression.AND([
+                        static_domain,
+                        product_extra_domain
+                    ])
+
                     if domain:
-                        full_domain = expression.AND([static_domain, domain])
+                        full_domain = expression.AND([product_domain, domain])
                         product = self.search(
                             full_domain,
                             order=', '.join(orders),
@@ -421,19 +428,16 @@ class ProductProduct(models.Model):
                     elif search_method:
                         product = search_method({
                             **criteria,
-                            'static_domain': static_domain,
+                            'static_domain': product_domain,
                         })
-                    else:
-                        product = None
 
                     if product:
                         if cache_key:
                             cache[cache_key] = product
                         product_values['product'] = product
-                        break_loop = True
                         break
 
-                if break_loop:
+                if product:
                     break
 
     def _retrieve_product(self, name=None, default_code=None, barcode=None, company=None, extra_domain=None):
