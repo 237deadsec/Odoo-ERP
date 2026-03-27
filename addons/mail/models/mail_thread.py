@@ -3429,8 +3429,7 @@ class MailThread(models.AbstractModel):
                     "_store_message_fields",
                     fields_params=batch_vals,
                 )
-                data = store.get_result()
-                user._bus_send("mail.message/inbox", {"message_id": message.id, "store_data": data})
+                user._bus_send("mail.message/inbox", {"message_id": message.id, "store_data": store})
 
     def _notify_thread_by_email(self, message, recipients_data, *, msg_vals=False,
                                 mail_auto_delete=True,  # mail.mail
@@ -4930,13 +4929,12 @@ class MailThread(models.AbstractModel):
 
     @api.readonly
     def message_get_followers(self, after=None, limit=100, filter_recipients=False):
-        store = Store().add(
+        return Store().add(
             self,
             "_store_message_followers_fields",
             fields_params={"after": after, "limit": limit, "filter_recipients": filter_recipients},
             as_thread=True,
         )
-        return store.get_result()
 
     def _store_message_followers_fields(
         self,

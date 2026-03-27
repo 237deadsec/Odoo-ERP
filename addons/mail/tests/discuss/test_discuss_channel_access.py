@@ -493,6 +493,13 @@ class TestDiscussChannelAccess(MailCommon):
             channel = DiscussChannel._create_channel("Channel", group_id=None)
             if membership == "member":
                 channel._add_members(users=user, guests=guest)
+        # Channel is added to the store, then the group is changed. In the case of
+        # `group_failing`, `other_user` is not allowed to read the channel anymore.
+        # If `Store.get_result` is called later to gather channel data, an access
+        # error is raised. This is unrelated to the scenarios being tested, clear
+        # the bus notification now in order to call `get_result` right away thus
+        # preventing unrelated access errors later on.
+        self._reset_bus()
         if channel_key == "no_group":
             channel.group_public_id = None
         elif channel_key == "group_matching":

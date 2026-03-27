@@ -121,7 +121,7 @@ class PublicPageController(http.Controller):
         return request.render(
             "mail.discuss_public_channel_template",
             {
-                "data": store.get_result(),
+                "data": store.as_dict(),
                 "session_info": channel.env["ir.http"].session_info(),
             },
         )
