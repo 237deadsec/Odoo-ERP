@@ -853,6 +853,11 @@ class CalendarEvent(models.Model):
             (alarm_events - recurring_events)._setup_alarms()
         return events.with_context(is_calendar_event_new=False)
 
+    def _create_from_google(self, gevents, vals_list):
+        for vals in vals_list:
+            vals['is_draft'] = False
+        return super()._create_from_google(gevents, vals_list)
+
     def _compute_field_value(self, field):
         if field.compute_sudo:
             return super(CalendarEvent, self.with_context(prefetch_fields=False))._compute_field_value(field)
