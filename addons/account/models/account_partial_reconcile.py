@@ -562,7 +562,7 @@ class AccountPartialReconcile(models.Model):
 
                         cb_line_vals = self._prepare_cash_basis_base_line_vals(line, balance, amount_currency)
                         if partial_values['counterpart_move'].name:
-                            cb_line_vals['name'] += f" - {partial_values['counterpart_move'].name}"
+                            cb_line_vals['name'] = ' - '.join(filter(None, (line.move_id.name, partial_values['counterpart_move'].name)))
 
                         grouping_key = self._get_cash_basis_base_line_grouping_key_from_vals(cb_line_vals)
 
