@@ -1,0 +1,33 @@
+# IMPORTANT: Change this to point to where you keep your coding projects!
+# You can add multiple folders here if needed.
+whitelist ${HOME}/src
+
+# Allow read-write access ONLY to VS Code's own configuration directories
+whitelist ${HOME}/.config/Code
+whitelist ${HOME}/.config/Code - OSS
+whitelist ${HOME}/.vscode
+whitelist ${HOME}/.vscode-oss
+
+# Allow access to shell configuration for the integrated terminal to work properly.
+# Needs to be defined as whitelist and read-only.
+whitelist ${HOME}/.zshrc
+whitelist ${HOME}/.bashrc
+whitelist ${HOME}/.oh-my-zsh
+whitelist ${HOME}/.config/fish
+whitelist ${HOME}/.profile
+whitelist ${HOME}/.cargo/env.fish
+
+read-only ${HOME}/.zshrc
+read-only ${HOME}/.bashrc
+read-only ${HOME}/.oh-my-zsh
+read-only ${HOME}/.config/fish
+read-only ${HOME}/.profile
+read-only ${HOME}/.cargo/env.fish
+
+# IBus input method: the daemon's Unix socket lives at ~/.cache/ibus/dbus-*
+# (see IBUS_ADDRESS in firejail --debug output). Whitelist mode hides it,
+# causing Electron to fail silently on input. Also need to override
+# private-cache from blink-common.profile, which would mount a fresh tmpfs
+# over ~/.cache and hide the socket again.
+ignore private-cache
+whitelist ${HOME}/.cache/ibus
