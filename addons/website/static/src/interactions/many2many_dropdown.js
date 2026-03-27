@@ -12,6 +12,14 @@ export class Many2ManyDropdownInteraction extends Interaction {
     setup() {
         this.selectEl = this.el.querySelector("select.s_website_form_input");
         this.pillsContainer = this.el.querySelector(".s_website_form_m2m_pills_container");
+        this.pillsContainer.dataset.bsToggle = "dropdown";
+        this.pillsContainer.dataset.bsAutoClose = "outside";
+        this.bsDropdown = window.Dropdown.getOrCreateInstance(this.pillsContainer);
+        this.registerCleanup(() => {
+            this.bsDropdown.dispose();
+            delete this.pillsContainer.dataset.bsToggle;
+            delete this.pillsContainer.dataset.bsAutoClose;
+        });
         this.updatePills();
     }
 
@@ -60,7 +68,8 @@ export class Many2ManyDropdownInteraction extends Interaction {
                 pill.appendChild(text);
 
                 const removeBtn = document.createElement("i");
-                removeBtn.className = "fa fa-times ms-1 cursor-pointer";
+                removeBtn.className =
+                    "s_website_form_m2m_pill_remove fa fa-times ms-1 cursor-pointer";
                 pill.appendChild(removeBtn);
 
                 placeholderEl.insertAdjacentElement("beforebegin", pill);
