@@ -78,6 +78,7 @@ export class AvatarCardPopover extends Component {
     }
 
     async onClickViewProfile(newWindow) {
+        this.props.close();
         const action = await this.getProfileAction();
         if (!action) {
             return;
