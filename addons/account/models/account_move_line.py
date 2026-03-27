@@ -3359,6 +3359,20 @@ class AccountMoveLine(models.Model):
             domains.append([('res_model', '=', 'account.payment'), ('res_id', '=', self.payment_id.id)])
         return domains
 
+    def _get_attachment_domains_group(self):
+        domains = [[
+            ('res_model', '=', 'account.move'),
+            ('res_id', 'in', tuple(self.move_id.ids)),
+            ('res_field', 'in', (False, 'invoice_pdf_report_file')),
+        ]]
+        statement_aml = self.filtered(lambda aml: aml.statement_id)
+        if len(statement_aml) > 0:
+            domains.append([('res_model', '=', 'account.bank.statement'), ('res_id', 'in', tuple(statement_aml.statement_id.ids))])
+        payment_aml = self.filtered(lambda aml: aml.payment_id)
+        if len(payment_aml) > 0:
+            domains.append([('res_model', '=', 'account.payment'), ('res_id', 'in', tuple(payment_aml.payment_id.ids))])
+        return domains
+
     @api.model
     def _get_tax_exigible_domain(self):
         """ Returns a domain to be used to identify the move lines that are allowed
