@@ -5,8 +5,8 @@ export class Many2ManyDropdownInteraction extends Interaction {
     static selector = ".s_website_form_m2m_dropdown";
 
     dynamicContent = {
-        ".dropdown-item": { "t-on-click": this.onDropdownItemClick },
-        ".s_website_form_m2m_pill_remove": { "t-on-click": this.onPillRemoveClick },
+        ".dropdown-item": { "t-on-click": this.onOptionClick },
+        ".s_website_form_m2m_pill_remove": { "t-on-click": this.onPillRemove },
     };
 
     setup() {
@@ -14,82 +14,74 @@ export class Many2ManyDropdownInteraction extends Interaction {
         this.pillsContainer = this.el.querySelector(".s_website_form_m2m_pills_container");
         this.pillsContainer.dataset.bsToggle = "dropdown";
         this.pillsContainer.dataset.bsAutoClose = "outside";
-        this.bsDropdown = window.Dropdown.getOrCreateInstance(this.pillsContainer);
-        this.registerCleanup(() => {
-            this.bsDropdown.dispose();
-            delete this.pillsContainer.dataset.bsToggle;
-            delete this.pillsContainer.dataset.bsAutoClose;
-        });
-        this.updatePills();
+        this.bsDropdown = Dropdown.getOrCreateInstance(this.pillsContainer);
     }
 
-    onDropdownItemClick(ev) {
+    queryOptionByValue(value) {
+        return this.selectEl.querySelector(`option[value="${CSS.escape(String(value))}"]`);
+    }
+
+    onOptionClick(ev) {
         ev.preventDefault();
-        const itemEl = ev.currentTarget;
-        const value = itemEl.dataset.value;
-        const checkboxEl = itemEl.querySelector("input[type=checkbox]");
-        const option = this.selectEl.querySelector(`option[value="${CSS.escape(value)}"]`);
-        if (option) {
-            option.selected = !option.selected;
-            checkboxEl.checked = option.selected;
+        const dropdownEl = ev.currentTarget;
+        const value = dropdownEl.dataset.value;
+        const option = this.queryOptionByValue(value);
+        const checkboxEl = dropdownEl.querySelector("input[type='checkbox']");
+        this.toggleOption(option, checkboxEl);
+        if (option.selected) {
+            this.addPill(option);
+        } else {
+            this.removePill(option.value);
         }
-        this.updatePills();
+        this.updatePlaceholder();
         this.selectEl.dispatchEvent(new Event("change", { bubbles: true }));
     }
 
-    onPillRemoveClick(ev) {
+    onPillRemove(ev) {
         ev.stopPropagation();
-        const value = ev.currentTarget.closest(".s_website_form_m2m_pill").dataset.value;
-        this.removePill(value);
+        const pill = ev.currentTarget.closest(".s_website_form_m2m_pill");
+        const value = pill.dataset.value;
+        if (value) {
+            const option = this.queryOptionByValue(value);
+            const checkboxEl = this.el.querySelector(
+                `.dropdown-item[data-value="${CSS.escape(String(value))}"] input[type=checkbox]`
+            );
+            this.toggleOption(option, checkboxEl);
+            this.removePill(value);
+            this.updatePlaceholder();
+            this.selectEl.dispatchEvent(new Event("change", { bubbles: true }));
+        }
     }
 
-    updatePills() {
-        this.pillsContainer
-            .querySelectorAll(".s_website_form_m2m_pill")
-            .forEach((el) => el.remove());
+    toggleOption(optionEl, checkboxEl) {
+        optionEl.selected = !optionEl.selected;
+        checkboxEl.checked = optionEl.selected;
+    }
+
+    updatePlaceholder() {
         const placeholderEl = this.pillsContainer.querySelector(".s_website_form_m2m_placeholder");
-        const selectedOptions = [...this.selectEl.selectedOptions];
+        const hasPills = !!this.pillsContainer.querySelector(".s_website_form_m2m_pill");
+        placeholderEl.classList.toggle("d-none", hasPills);
+    }
 
-        if (selectedOptions.length === 0) {
-            if (placeholderEl) {
-                placeholderEl.classList.remove("d-none");
-            }
-        } else {
-            if (placeholderEl) {
-                placeholderEl.classList.add("d-none");
-            }
-            for (const option of selectedOptions) {
-                const pill = document.createElement("span");
-                pill.className = "s_website_form_m2m_pill badge rounded-pill text-bg-primary";
-                pill.dataset.value = option.value;
-
-                const text = document.createElement("span");
-                text.textContent = option.textContent;
-                pill.appendChild(text);
-
-                const removeBtn = document.createElement("i");
-                removeBtn.className =
-                    "s_website_form_m2m_pill_remove fa fa-times ms-1 cursor-pointer";
-                pill.appendChild(removeBtn);
-
-                placeholderEl.insertAdjacentElement("beforebegin", pill);
-            }
-        }
+    addPill(option) {
+        const spanEl = document.createElement("span");
+        spanEl.className = "s_website_form_m2m_pill badge rounded-pill text-bg-primary";
+        spanEl.dataset.value = option.value;
+        const textEl = document.createElement("span");
+        textEl.textContent = option.text;
+        spanEl.appendChild(textEl);
+        const removeBtnEl = document.createElement("i");
+        removeBtnEl.className = "s_website_form_m2m_pill_remove fa fa-times ms-1 cursor-pointer";
+        spanEl.appendChild(removeBtnEl);
+        const placeholderEl = this.pillsContainer.querySelector(".s_website_form_m2m_placeholder");
+        placeholderEl.insertAdjacentElement("beforebegin", spanEl);
     }
 
     removePill(value) {
-        const option = this.selectEl.querySelector(`option[value="${CSS.escape(value)}"]`);
-        if (option) {
-            option.selected = false;
-        }
-        const dropdownItem = this.el.querySelector(
-            `.dropdown-item[data-value="${CSS.escape(value)}"]`
-        );
-        if (dropdownItem) {
-            dropdownItem.querySelector("input[type=checkbox]").checked = false;
-        }
-        this.updatePills();
-        this.selectEl.dispatchEvent(new Event("change", { bubbles: true }));
+        this.pillsContainer
+            .querySelector(`.s_website_form_m2m_pill[data-value="${CSS.escape(String(value))}"]`)
+            .remove();
     }
 }
 

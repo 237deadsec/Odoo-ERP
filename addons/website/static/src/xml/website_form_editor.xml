@@ -283,7 +283,7 @@
                     </t>
                 </select>
                 <t t-set="hasSelected" t-value="field.records and field.records.some(r => r.selected)"/>
-                <div class="s_website_form_m2m_pills_container form-select d-flex flex-wrap gap-1" role="button">
+                <div class="s_website_form_m2m_pills_container form-select d-flex flex-wrap align-items-center gap-1" role="button">
                     <t t-foreach="field.records" t-as="record" t-key="record_index">
                         <span t-if="record.selected" class="s_website_form_m2m_pill badge rounded-pill text-bg-primary" t-att-data-value="record.id">
                             <span t-out="record.display_name"/>

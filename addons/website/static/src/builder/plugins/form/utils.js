@@ -250,7 +250,6 @@ export function setActiveProperties(fieldEl, field) {
         field.maxFilesNumber = fileInputEl.dataset.maxFilesNumber;
         field.maxFileSize = fileInputEl.dataset.maxFileSize;
     } else if (field.type === "many2many_dropdown" && selectInputEl) {
-        // For many2many_dropdown, read placeholder from the pills container
         const placeholderEl = fieldEl.querySelector(".s_website_form_m2m_placeholder");
         field.placeholder = placeholderEl?.textContent || _t("Select options...");
     } else if (selectInputEl) {
