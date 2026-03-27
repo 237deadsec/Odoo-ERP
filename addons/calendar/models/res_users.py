@@ -184,3 +184,21 @@ class ResUsers(models.Model):
         :return: boolean indicating if any synchronization is active.
         """
         return False
+
+    @api.model
+    def _get_user_meeting_statuses(self, user_id):
+        if not user_id or "calendar.event" not in self.env:
+            return {}
+        now = fields.Datetime.now()
+        partner = self.env["res.users"].browse(user_id).partner_id
+        domain = [
+            ("state", "=", "accepted"),
+            ("event_id.show_as", "=", "busy"),
+            ("event_id.privacy", "not in", ["private", "confidential"]),
+            ("event_id.allday", "=", False),
+            ("event_id.start", "<=", now),
+            ("event_id.stop", ">=", now),
+            ("partner_id", "=", partner.id)
+        ]
+        attendee = self.env["calendar.attendee"].search(domain)
+        return {user_id: {"until": attendee.event_id.stop}} if attendee else {}
