@@ -3,6 +3,7 @@
 const VIEW_PREFIX = "odoo://view/";
 const IR_MENU_ID_PREFIX = "odoo://ir_menu_id/";
 const IR_MENU_XML_ID_PREFIX = "odoo://ir_menu_xml_id/";
+const NEUTRALIZED_LINK = "neutralized:link";
 
 /**
  * @typedef Action
@@ -102,4 +103,12 @@ export function parseIrMenuXmlUrl(irMenuUrl) {
  */
 export function buildIrMenuXmlLink(menuXmlId) {
     return `${IR_MENU_XML_ID_PREFIX}${menuXmlId}`;
+}
+
+export function getNeutralizedLink() {
+    return NEUTRALIZED_LINK;
+}
+
+export function isNeutralizedLink(url) {
+    return url === NEUTRALIZED_LINK;
 }

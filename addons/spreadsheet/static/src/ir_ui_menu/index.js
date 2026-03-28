@@ -12,6 +12,7 @@ import {
     parseIrMenuXmlUrl,
     parseViewLink,
     parseIrMenuIdLink,
+    isNeutralizedLink,
 } from "./odoo_menu_link_cell";
 import { _t } from "@web/core/l10n/translation";
 import { sprintf } from "@web/core/utils/strings";
@@ -67,12 +68,6 @@ export const spreadsheetLinkMenuCellService = {
                     const menu = env.services.menu.getMenu(menuId);
                     env.services.action.doAction(menu.actionID);
                 },
-                // createCell: (id, content, properties, sheetId, getters) => {
-                //     const { url } = parseMarkdownLink(content);
-                //     const menuId = parseIrMenuIdLink(url);
-                //     const menuName = env.services.menu.getMenu(menuId).name;
-                //     return new OdooMenuLinkCell(id, content, menuId, menuName, properties);
-                // },
             })
             .add("OdooMenuXmlLink", {
                 sequence: 66,
@@ -136,3 +131,22 @@ export const spreadsheetLinkMenuCellService = {
 };
 
 registry.category("services").add("spreadsheetLinkMenuCell", spreadsheetLinkMenuCellService);
+
+urlRegistry.add("neutralizedLink", {
+    sequence: 80,
+    match: isNeutralizedLink,
+    createLink(url, label) {
+        return {
+            url,
+            label: label,
+            isExternal: false,
+            isUrlEditable: false,
+        };
+    },
+    urlRepresentation(url) {
+        return "";
+    },
+    open(url) {
+        return;
+    },
+});
