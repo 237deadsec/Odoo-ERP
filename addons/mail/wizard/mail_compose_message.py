@@ -157,10 +157,16 @@ class MailComposeMessage(models.TransientModel):
         string='Replies', compute='_compute_reply_to_mode', inverse='_inverse_reply_to_mode',
         help="Original Discussion: Answers go in the original document discussion thread. \n Another Email Address: Answers go to the email address mentioned in the tracking message-id instead of original document discussion thread. \n This has an impact on the generated message-id.")
     # recipients
+    partner_cc_enabled = fields.Boolean('Cc enabled', compute='_compute_recipient_partners',
+                                        store=True, readonly=False)
     partner_ids = fields.Many2many(
         'res.partner', 'mail_compose_message_res_partner_rel',
         'wizard_id', 'partner_id', 'Additional Contacts',
-        compute='_compute_partner_ids', readonly=False, store=True)
+        compute='_compute_recipient_partners', readonly=False, store=True)
+    partner_cc_ids = fields.Many2many(
+        'res.partner', 'mail_compose_message_res_partner_cc_rel',
+        'wizard_id', 'partner_id', 'Additional Cc contacts',
+        compute='_compute_recipient_partners', readonly=False, store=True)
     partner_ids_all_have_email = fields.Boolean(compute="_compute_partner_ids_all_have_email")
     notified_bcc_contains_share = fields.Boolean(
         'Is an external partner follower of the document?',
@@ -200,6 +206,13 @@ class MailComposeMessage(models.TransientModel):
         """ Check res_ids is a valid list of integers (or Falsy). """
         for composer in self:
             composer._evaluate_res_ids()
+
+    @api.constrains('res_ids', 'partner_cc_enabled')
+    def _check_cc_disabled_on_batch(self):
+        """ Check res_ids is a valid list of integers (or Falsy). """
+        for composer in self:
+            if len(composer._evaluate_res_ids()) > 1 and composer.partner_cc_enabled:
+                raise ValidationError(_('Cc must be disabled in batch mode.'))
 
     @api.constrains('res_domain')
     def _check_res_domain(self):
@@ -502,7 +515,7 @@ class MailComposeMessage(models.TransientModel):
 
     @api.depends('composition_mode', 'model', 'parent_id', 'res_domain',
                  'res_ids', 'subtype_id', 'template_id')
-    def _compute_partner_ids(self):
+    def _compute_recipient_partners(self):
         """ Computation is coming either from template, either from context.
         When having a template it uses its 3 fields 'email_cc', 'email_to' and
         'partner_to', in monorecord comment mode. Emails are converted into
@@ -527,18 +540,25 @@ class MailComposeMessage(models.TransientModel):
                     {'email_cc', 'email_to', 'partner_ids'},
                     allow_suggested=composer.message_type == 'comment' and not composer.subtype_is_log,
                     find_or_create_partners=True,
+                    handle_partner_cc=True,
                 )[res_ids[0]]
                 if rendered_values.get('partner_ids'):
                     composer.partner_ids = rendered_values['partner_ids']
+                composer.partner_cc_enabled = False
+                if rendered_values.get('partner_cc_ids') and len(res_ids) == 1:
+                    composer.partner_cc_ids = rendered_values['partner_cc_ids']
+                    if composer.partner_cc_ids:
+                        composer.partner_cc_enabled = True
             elif composer.parent_id and composer.composition_mode == 'comment':
                 composer.partner_ids = composer.parent_id.partner_ids
             elif not composer.template_id:
                 composer.partner_ids = False
 
-    @api.depends('partner_ids')
+    @api.depends('partner_ids', 'partner_cc_ids')
     def _compute_partner_ids_all_have_email(self):
         for record in self:
-            record.partner_ids_all_have_email = all(record.partner_ids.mapped('email'))
+            record.partner_ids_all_have_email = (
+                    all(record.partner_ids.mapped('email')) and all(record.partner_cc_ids.mapped('email')))
 
     @api.depends('composition_batch', 'composition_mode', 'message_type',
                  'model', 'res_ids', 'subtype_id')
@@ -804,6 +824,11 @@ class MailComposeMessage(models.TransientModel):
             )
         messages = self.env['mail.message']
         for res_id, post_values in post_values_all.items():
+            if self.partner_cc_ids and self.partner_cc_enabled:
+                post_values['mail_headers'] = {
+                    **post_values.get('mail_headers', {}),
+                    'X-Msg-Cc-Force': ','.join(self.partner_cc_ids.mapped('email_formatted')),
+                }
             if ActiveModel._name == 'mail.thread':
                 post_values.pop('message_type')  # forced to user_notification
                 post_values.pop('parent_id', False)  # not supported in notify
@@ -1326,7 +1351,7 @@ class MailComposeMessage(models.TransientModel):
                 'attachment_ids': [attach.id for attach in self.attachment_ids],
                 'body': self.body or '',
                 'email_from': self.email_from,
-                'partner_ids': self.partner_ids.ids,
+                'partner_ids': (self.partner_ids | self.partner_cc_ids).ids,
                 'scheduled_date': self.scheduled_date,
                 'subject': self.subject or '',
                 **(
@@ -1405,7 +1430,8 @@ class MailComposeMessage(models.TransientModel):
 
     def _generate_template_for_composer(self, res_ids, render_fields,
                                         allow_suggested=False,
-                                        find_or_create_partners=True):
+                                        find_or_create_partners=True,
+                                        handle_partner_cc=False):
         """ Generate values based on template and relevant values for the
         mail.compose.message wizard.
 
@@ -1415,6 +1441,8 @@ class MailComposeMessage(models.TransientModel):
           include suggested recipients in addition to minimal defaults
           (see ``Template._generate_template_recipients``);
         :param boolean find_or_create_partners: transform emails into partners
+          (see ``Template._generate_template_recipients``);
+        :param boolean handle_partner_cc: turn email_cc as partner_cc_ids
           (see ``Template._generate_template_recipients``);
 
         :returns: a dict containing all asked fields for each record ID given by
@@ -1443,6 +1471,7 @@ class MailComposeMessage(models.TransientModel):
             # monorecord comment mode -> ok to use suggested instead of defaults
             recipients_allow_suggested=allow_suggested,
             find_or_create_partners=find_or_create_partners,
+            handle_partner_cc=handle_partner_cc,
         )
 
         exclusion_list = ('email_cc', 'email_to') if find_or_create_partners else ()
