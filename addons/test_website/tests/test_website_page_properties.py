@@ -25,3 +25,6 @@ class TestWebsitePageProperties(HttpCase):
         })
 
         self.start_tour('/', 'website_page_properties_website_page', login='admin')
+
+    def test_set_homepage_on_page_property(self):
+        self.start_tour('/test_view', 'set_homepage_and_change_page_url', login='admin')
