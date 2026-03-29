@@ -114,9 +114,13 @@ export class PowerButtonsPlugin extends Plugin {
         this.powerButtonsOverlay.append(this.powerButtonsContainer);
     }
 
-    triggerDebouncedUpdatePowerButtons() {
-        this.powerButtonsContainer.classList.add("invisible");
-        this.debouncedUpdatePowerButtons();
+    triggerDebouncedUpdatePowerButtons(
+        selectionData = this.dependencies.selection.getSelectionData()
+    ) {
+        if (selectionData?.documentSelectionIsInEditable) {
+            this.powerButtonsContainer.classList.add("invisible");
+            this.debouncedUpdatePowerButtons();
+        }
     }
 
     updatePowerButtons() {
