@@ -3,6 +3,7 @@ import { useService } from "@web/core/utils/hooks";
 import { registry } from "@web/core/registry";
 import { listView } from "@web/views/list/list_view";
 import { ListController } from "@web/views/list/list_controller";
+import { HolidaysListRenderer } from "./holidays_list_renderer"
 
 export class HolidaysListController extends ListController {
     static template = "hr_holidays.HolidaysListView";
@@ -87,6 +88,7 @@ export class HolidaysListController extends ListController {
 
 export const holidaysListView = {
     ...listView,
+    Renderer: HolidaysListRenderer,
     Controller: HolidaysListController,
 };
 
