@@ -15,6 +15,7 @@ class AccountMoveSend(models.AbstractModel):
     _inherit = 'account.move.send'
 
     @api.model
+<<<<<<< d260129d6bd31c4bc52cbe3ac01049ff5cb67668
     def _get_default_sending_methods(self, move) -> set:
         """ By default, we use the sending method set on the partner or email and peppol. """
         # OVERRIDE 'account'
@@ -25,6 +26,22 @@ class AccountMoveSend(models.AbstractModel):
             return {'email', 'peppol'}
 
         return {'email'}
+||||||| 692620ab68feef039c179cc510490716a082284f
+    def _get_default_sending_method(self, move) -> str:
+        # EXTENDS 'account'
+        preferred_method = move.commercial_partner_id.with_company(move.company_id).invoice_sending_method
+        if not preferred_method and self._is_applicable_to_move('peppol', move):
+            return 'peppol'
+        return super()._get_default_sending_method(move)
+=======
+    def _get_default_sending_method(self, move) -> str:
+        # EXTENDS 'account'
+        preferred_method = move.commercial_partner_id.with_company(move.company_id).invoice_sending_method
+        company_registered_on_peppol = move.company_id.account_peppol_proxy_state not in ('not_registered', 'in_verification')
+        if company_registered_on_peppol and not preferred_method and self._is_applicable_to_move('peppol', move):
+            return 'peppol'
+        return super()._get_default_sending_method(move)
+>>>>>>> b15e317f08e8bf6c72221cedf1b1f13752401ab0
 
     # -------------------------------------------------------------------------
     # ALERTS
