@@ -122,6 +122,7 @@ paymentForm.include({
                 // Allow reusing tokens when the transaction should be tokenized.
                 is_multiple_use: processingValues['should_tokenize'],
                 amount: processingValues['rounded_amount'],
+                currency: processingValues['currency'],
             },
             (err, token) =>  
                 {
