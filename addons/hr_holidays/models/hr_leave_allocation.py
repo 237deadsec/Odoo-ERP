@@ -844,6 +844,8 @@ class HrLeaveAllocation(models.Model):
         allocation_to_approve = self.env['hr.leave.allocation']
         allocation_to_validate = self.env['hr.leave.allocation']
         for allocation in self:
+            if allocation.state == 'validate':
+                continue
             if allocation.can_validate:
                 allocation_to_validate += allocation
             elif allocation.can_approve:
