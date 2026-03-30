@@ -1956,6 +1956,23 @@ header {
     }
 }
 
+$-header-content-width: o-website-value('header-content-width');
+@if $-header-content-width == 'full' {
+    #wrapwrap > header {
+        .container, .o_container_small {
+            max-width: 100%;
+        }
+    }
+} @else if $-header-content-width == 'small' {
+    #wrapwrap > header {
+        .container:not(.o_container_small), .container-fluid {
+            @include media-breakpoint-up(lg) {
+                max-width: map-get($container-max-widths, md);
+            }
+        }
+    }
+}
+
 .o_grid_header_3_cols {
     grid-template-columns: 1fr auto 1fr;
 }
