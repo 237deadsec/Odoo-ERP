@@ -642,6 +642,11 @@ export function classToStyle(element, cssRules) {
                         computedStyle.getPropertyValue(prop) ||
                         computedStyle.getPropertyValue(styleName);
                     node.style.setProperty(styleName, value);
+                    if (value.includes("calc(")) {
+                        // If value included a calc(), setting the variables should allow content to have been computed
+                        // calc() still needs to be trimmed away for Outlook compatibility however
+                        node.style.setProperty(styleName, node.style.getPropertyValue(styleName).slice(5, -1));
+                    }
                 }
             }
         });
@@ -972,7 +977,62 @@ export async function toInline(element, cssRules) {
     element
         .querySelectorAll(".o_converted_col")
         .forEach((node) => node.classList.remove("o_converted_col"));
+
+    evaluateCSSCalculatedVariables(element);
 }
+
+/**
+ * CSS arithmetic, such as { --var-name: calc(0.8 * var(--other-variable)) },
+ * isn't understood by Outlook.
+ * To allow the use of variables that depend on each other, we need to
+ * precalculate these variables' final values before the email is sent out.
+ *
+ * @param {Element} element
+ */
+function evaluateCSSCalculatedVariables(element) {
+    if (!element.querySelector("style")) {
+        return;
+    }
+    let styleText = element.querySelector("style").innerHTML;
+    const layoutElement = element.querySelector(".o_mail_wrapper_td");
+
+    // capture each calculated variable's name
+    const calculatedVariableNames = styleText
+        .match(/--[\w-]+: calc\(/g)
+        .map((cssVarName) => cssVarName.slice(0, -7));
+    if (!calculatedVariableNames) {
+        return;
+    }
+
+    // define a CSS property for each variable, to enable length precalculations
+    for (const cssVarName of calculatedVariableNames) {
+        try {
+            element.ownerDocument.defaultView.CSS.registerProperty({
+                name: cssVarName,
+                inherits: true,
+                syntax: "<length>",
+                initialValue: "10px", // defining an initial value is required by the spec but shouldn't affect our results
+            });
+        } catch (err) {
+            if (err.name === "InvalidModificationError") {
+                // If a property name is already registered,
+                // we assume that all properties have already been registered on a previous save.
+                break;
+            }
+            throw err;
+        }
+    }
+
+    // We assign precalculated variable values in a different loop,
+    // in case calculated variables depend on each other
+    for (const cssVarName of calculatedVariableNames) {
+        const styleValue = getComputedStyle(layoutElement).getPropertyValue(cssVarName);
+        styleText = styleText.replace(new RegExp(`${cssVarName}: calc[^;]*;`), `${cssVarName}: ${styleValue};`);
+    }
+
+    element.querySelector("style").innerHTML = styleText;
+}
+
 /**
  * Take all elements with a `background-image` style and convert them to `vml`
  * for Outlook. Also remove data-bg-src to avoid Gmail cutting the html.
