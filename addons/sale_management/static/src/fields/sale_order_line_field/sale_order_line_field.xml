@@ -73,13 +73,13 @@
                                 <span
                                     class="flex-grow-1 text-truncate"
                                     t-att-title="sectionTemplate.name"
-                                >
-                                    <t t-out="sectionTemplate.name"/>
-                                </span>
+                                    t-out="sectionTemplate.name"
+                                />
 
-                                <span class="text-muted text-nowrap text-end">
-                                    <t t-out="sectionTemplate.source_order_id[1]"/>
-                                </span>
+                                <span
+                                    class="text-muted text-nowrap text-end"
+                                    t-out="sectionTemplate.source_order_id[1]"
+                                />
 
                                 <a
                                     href="#"
