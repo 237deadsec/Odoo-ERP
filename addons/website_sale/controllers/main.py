@@ -423,9 +423,17 @@ class WebsiteSale(payment_portal.PaymentPortal):
         # categories
 
         Category = request.env['product.public.category']
+<<<<<<< e906eb23d698061f146ba67aae420eb7bb5e8a68
         categs_domain = Domain('parent_id', '=', False) & website_domain
         if not self.env.user._is_internal():
             categs_domain &= Domain('has_published_products', '=', True)
+||||||| f7c54e1643acf8f25c7dbd9f87589f7e8774164f
+        categs_domain = [('parent_id', '=', False)] + website_domain
+        if not self.env.user._is_internal():
+            categs_domain = expression.AND([categs_domain, [('has_published_products', '=', True)]])
+=======
+        categs_domain = [('parent_id', '=', False)] + website_domain
+>>>>>>> 098848142cae608619040580e3fb9dcf4c5c35c0
         if search:
             search_categories = Category.search(
                 Domain('product_tmpl_ids', 'in', search_product.ids) & website_domain
