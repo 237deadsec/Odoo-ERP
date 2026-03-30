@@ -1,0 +1,108 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<templates xml:space="preserve">
+
+    <!-- Field -->
+    <t t-name="hr_attendance.OvertimeDetails">
+        <div class="o_field_tags d-inline-flex flex-wrap"
+             t-ref="overtimeDetails">
+
+            <div class="d-inline-flex"
+                 tabindex="0"
+                 t-on-click="_onOpenPopover">
+
+                <!-- Overtime Hours Display -->
+                <t t-esc="formatDurationOvertime()"/>
+
+            </div>
+        </div>
+    </t>
+
+
+    <!-- Popover -->
+    <t t-name="hr_attendance.OvertimeDetailsPopover">
+        <div class="overtime-popover popover">
+
+            <!-- Header -->
+            <div class="popover-header">
+                <div class="d-flex align-items-center">
+                    <div class="h5 mt-1 me-auto">
+                        Overtime Details
+                    </div>
+
+                    <div>
+                        <span class="btn o_button"
+                              t-on-click="props.close"
+                              title="Close">
+                            <span class="fa fa-close"/>
+                        </span>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Body -->
+            <div class="popover-body">
+                <table class="table table-sm table-hover mb-0 table-striped">
+                    <thead>
+                        <tr>
+                            <th name="applied_rules">Applied Rules</th>
+                            <th name="overtime_duration">Overtime</th>
+                            <th name="overtime_pay_rate">Overtime Pay Rate</th>
+                        </tr>
+                    </thead>
+
+                    <tbody>
+                        <tr t-foreach="props.formattedData"
+                            t-as="line"
+                            t-key="line.id">
+
+                            <Record t-props="props.recordProps(line)" t-slot-scope="data">
+
+                                <!-- Rules -->
+                                <td>
+                                    <t t-foreach="line.rule_ids"
+                                       t-as="rule"
+                                       t-key="rule.id">
+
+                                        <BadgeTag text="rule.display_name"/>
+                                    </t>
+                                </td>
+
+                                <!-- Duration -->
+                                <td>
+                                    <Field name="'manual_duration'"
+                                           record="data.record"
+                                           readonly="props.isReadonly"/>
+                                </td>
+
+                                <!-- Rate -->
+                                <td class="numeric_column_width">
+                                    <div class="rate_field">
+                                        <Field name="'amount_rate'"
+                                               record="data.record"
+                                               readonly="props.isReadonly"/>
+                                        <span>%</span>
+                                    </div>
+                                </td>
+
+                            </Record>
+
+                        </tr>
+                    </tbody>
+
+                </table>
+
+            </div>
+
+            <!-- Footer -->
+            <div class="p-2 text-end">
+                <button class="btn btn-primary btn-sm"
+                        t-if="!props.isReadonly"
+                        t-on-click="props.save">
+                    Save
+                </button>
+            </div>
+
+        </div>
+    </t>
+
+</templates>
