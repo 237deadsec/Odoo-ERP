@@ -146,6 +146,79 @@ export ANTHROPIC_DEFAULT_OPUS_MODEL="minimax/minimax-m2.7"
 bwrap-claude.sh --openrouter
 ```
 
+## Firejail
+
+An alternative to bubblewrap using [firejail](https://firejail.wordpress.com/).
+Firejail uses a whitelist-based approach: the full filesystem is visible by default,
+but only explicitly whitelisted home directories are accessible. The profile also
+restricts `/etc` to a minimal set of files via `private-etc`.
+
+**Limitation:** firejail always creates a PID namespace, which prevents VSCode IDE
+integration (`claude /ide`), running Odoo (psutil crashes on `/proc/1/stat`), and
+headless Chrome. Use `bwrap-claude.sh` if you need these features.
+
+### Prerequisites
+
+Install firejail with your package manager. For example, on Debian/Ubuntu:
+
+```sh
+sudo apt install firejail
+```
+
+Copy `firejail-claude.sh` to a directory in your PATH (e.g. `~/.local/bin`) and
+`claude.profile` to `~/.config/firejail/` (the standard firejail user profile
+location).
+
+```sh
+cp setup/sandboxing/firejail/firejail-claude.sh ~/.local/bin/
+mkdir -p ~/.config/firejail
+cp setup/sandboxing/firejail/claude.profile ~/.config/firejail/
+```
+
+The profile location can be overridden with the `FIREJAIL_PROFILE` environment
+variable.
+
+The script pre-whitelists the Odoo workspace directory. By default, it is set to
+`~/src/odoo`. Override with the `ODOO_BASE` environment variable.
+
+### firejail-claude.sh
+
+Sandbox wrapper for [Claude Code](https://docs.anthropic.com/en/docs/claude-code).
+Claude can read and edit source files in the whitelisted directories but cannot
+run Odoo or headless Chrome (use `bwrap-claude.sh` for that).
+
+Install Claude Code as recommended by the documentation:
+```sh
+curl -fsSL https://claude.ai/install.sh | bash
+```
+
+Then, launch the sandboxed Claude:
+
+```sh
+# Odoo dirs are pre-whitelisted, so no args needed for basic usage
+firejail-claude.sh [claude args...]
+
+# Whitelist extra directories beyond Odoo
+firejail-claude.sh --add-dir ~/src/my-project [claude args...]
+```
+
+Each `--add-dir` path is whitelisted read-write **and** passed to Claude's own
+`--add-dir` flag, so Claude's tool access matches the sandbox boundary.
+
+See the script header for the full sandbox layout.
+
+#### Using OpenRouter
+
+To use [OpenRouter](https://openrouter.ai/) as a proxy for Claude API calls, set the
+`OPENROUTER_API_KEY` environment variable and pass the `--openrouter` flag.
+
+```sh
+export OPENROUTER_API_KEY="sk-or-xxx"
+firejail-claude.sh --openrouter
+```
+
+The same environment variables and defaults apply as in the bubblewrap section above.
+
 ### Example: Running Odoo tests
 
 Here is an example of prompt to run the CRM tests (Python and JavaScript tours):
