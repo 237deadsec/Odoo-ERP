@@ -1425,6 +1425,9 @@ class IrQweb(models.AbstractModel):
             for att in el.attrib
         )
 
+    def _preprocess_attributes(self, atts):
+        return
+
     # compile python expression and format string
 
     def _compile_format(self, expr):
@@ -1771,6 +1774,7 @@ class IrQweb(models.AbstractModel):
 
     def _compile_static_node(self, el, compile_context, level):
         """ Compile a purely static element into a list of string. """
+        self._preprocess_attributes(el.attrib)
         if not el.nsmap:
             unqualified_el_tag = el_tag = el.tag
             attrib = self._post_processing_att(el.tag, {**el.attrib, '__is_static_node': True})
@@ -1976,6 +1980,8 @@ class IrQweb(models.AbstractModel):
                 if ns_prefix is not None:
                     key = f'xmlns:{ns_prefix}'
                 code.append(indent_code(f'attrs[{key!r}] = {ns_definition!r}', level))
+
+        self._preprocess_attributes(el.attrib)
 
         # Compile the static attributes of the given element.
         #
