@@ -46,6 +46,25 @@ export class AttendeeCalendarCommonRenderer extends CalendarCommonRenderer {
     /**
      * @override
      */
+    fcEventToRecord(event) {
+        const res = super.fcEventToRecord(...arguments);
+        const { id, allDay, end } = event;
+
+        // On simple click creation, round down to closest 30 minutes instead of 15
+        // snapDuration is 15 minutes, also impacting drag & drop, click & release event creation
+        if (!id && !allDay && !end && ["day", "week"].includes(this.props.model.scale)) {
+            if (res.start?.minute === 15 || res.start?.minute === 45) {
+                res.start = res.start.set({
+                    minute: res.start.minute - 15
+                });
+            }
+        }
+        return res;
+    }
+
+    /**
+     * @override
+     */
     onEventDidMount({ el, event }) {
         super.onEventDidMount(...arguments);
         const record = this.props.model.records[event.id];
