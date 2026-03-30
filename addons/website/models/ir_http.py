@@ -227,20 +227,35 @@ class IrHttp(models.AbstractModel):
         super()._pre_dispatch(rule, arguments)
         env = request.env
         website_id = env.context.get('website_id') or env.context.get('fallback_website_id')
-        if not website_id:
-            website_id = env['ir.http']._get_current_website_fallback()
-        if expected_website_id := env['ir.http']._get_expected_website_id(website_id):
-            request.update_context(website_id=expected_website_id)
+
+        # Get 'website_id' from query arg
+        with contextlib.suppress(TypeError, ValueError):
+            expected_website_id = int(request.httprequest.args.get('website_id'))
+            if expected_website_id and (
+                website_id == expected_website_id
+                or (
+                    expected_website_id
+                    and expected_website_id in env['website'].get_all().ids
+                    and (user := env.user or env['res.users'].sudo().browse(request.session.uid))
+                    and user.has_group('website.group_multi_website')
+                    and user.has_group('website.group_website_restricted_editor')
+                    )
+                ):
+                request.update_context(website_id=expected_website_id)
+                env = request.env
+
+        # Add the 'website_id' into the context 'website_id' or 'fallback_website_id'
         if website_id and not env.context.get('website_id'):
-            if request.is_frontend and not expected_website_id:
+            if request.is_frontend:
                 request.update_context(website_id=website_id)
             else:
                 request.update_context(fallback_website_id=website_id)
 
+        # Check records access
         for record in arguments.values():
             if isinstance(record, models.BaseModel) and hasattr(record, 'can_access_from_current_website'):
                 try:
-                    if not record.can_access_from_current_website():
+                    if not record.with_env(env).can_access_from_current_website():
                         raise werkzeug.exceptions.NotFound()
                 except AccessError:
                     # record.website_id might not be readable as
@@ -250,28 +265,12 @@ class IrHttp(models.AbstractModel):
                     raise werkzeug.exceptions.Forbidden()
 
     @api.model
-    def _get_expected_website_id(self, current_id):
-        try:
-            expected_website_id = int(request.httprequest.args.get('website_id'))
-        except TypeError:
-            return False
-        if not expected_website_id:
-            return False
-        if current_id == expected_website_id:
-            return current_id
-        if expected_website_id not in self.env['website'].get_all().ids:
-            return False
-        user = self.env.user or self.env['res.users'].sudo().browse(request.session.uid)
-        if (user and user.has_group('website.group_multi_website')
-                    and user.has_group('website.group_website_restricted_editor')):
-            return expected_website_id
-        return False
-
-    @api.model
     def _get_current_website_id(self):
-        """ The current website is return in the following order:
-        - the website forced in session `force_website_id`
-        - False
+        """ Return the current website.
+
+        1. ``session['force_website_id']`` if it is set and it exists
+        2. ``context['website_id']`` if it is set and it exists
+        3. ``False``
         """
         if force_website_id := request.session.get('force_website_id'):
             if force_website_id in self.env['website'].get_all().ids:
@@ -280,7 +279,7 @@ class IrHttp(models.AbstractModel):
                 # Don't crash if the session website got deleted
                 request.session.pop('force_website_id')
 
-        if website_id := request.env.context.get('website_id'):
+        if website_id := self.env.context.get('website_id'):
             if website_id in self.env['website'].get_all().ids:
                 return website_id
         return False
@@ -288,9 +287,10 @@ class IrHttp(models.AbstractModel):
     @api.model
     def _get_current_website_fallback(self):
         """ The current fallback website is return in the following order:
+
         - (if frontend or fallback) the website matching the request's "domain"
-        - arbitrary the first website found in the database if `fallback` is set
-        to `True`
+        - arbitrary the first website found in the database if ``fallback`` is set
+          to ``True``
         """
         # Reaching this point means that:
         # - We didn't find a website in the session or in the context.
@@ -304,7 +304,7 @@ class IrHttp(models.AbstractModel):
         # The format of `httprequest.host` is `domain:port`
         domain_name = (
             request and request.httprequest.host
-            or hasattr(threading.current_thread(), 'url') and threading.current_thread().url
+            or getattr(threading.current_thread(), 'url', None)
             or '')
         return self._get_current_fallback_website_id(domain_name)
 
@@ -333,7 +333,7 @@ class IrHttp(models.AbstractModel):
         #    http://example.com:8042/over/there?name=ferret#nose
         #     \_/   \_________/ \__/\_________/ \_________/ \__/
         #      |         |       |       |           |        |
-        #   scheme   hostname   port    path       query   fragment
+        #   scheme      host   port    path       query   fragment
         #            \_____________/
         #                  |
         #               netloc
