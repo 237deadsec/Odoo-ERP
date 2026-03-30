@@ -25,6 +25,10 @@
           'web.assets_tests': [
             'pos_event/static/tests/tours/**/*',
         ],
+        'web.assets_unit_tests': [
+            'pos_event/static/src/app/models/data_service_options.js',
+            'pos_event/static/tests/unit/**/*',
+        ],
     },
     'license': 'LGPL-3',
 }
