@@ -24,6 +24,7 @@ export class HrPresenceActionMenus extends ActionMenus {
     async getActionItems(props) {
         const records = await getActionRecords(this.orm);
         const result = getPresenceActionItems(props.items.action, records);
+        debugger;
 
         props.items.action = result[0];
         this.presenceActionItems = result[1];
