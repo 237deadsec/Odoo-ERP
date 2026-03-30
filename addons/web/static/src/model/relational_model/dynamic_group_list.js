@@ -194,7 +194,10 @@ export class DynamicGroupList extends DynamicList {
             // all groups are folded
             if (this.groupByField.name !== fieldName) {
                 // grouped by another field than fieldName
-                if (!(fieldName in this.groups[0].aggregates)) {
+                if (
+                    !(fieldName in this.groups[0].aggregates) &&
+                    !this.fields[fieldName]?.aggregator
+                ) {
                     // fieldName has no aggregate values
                     return;
                 }

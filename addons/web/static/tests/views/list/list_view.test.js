@@ -5246,6 +5246,33 @@ test(`groups cannot be sorted on non-aggregable fields if every group is folded`
     expect.verifySteps(["foo ASC, int_field ASC"]);
 });
 
+test(`groups can be sorted on date aggregates`, async () => {
+    Foo._fields.date = fields.Date({ aggregator: "min" });
+    Foo._records[0].date = "2024-03-01";
+    Foo._records[1].date = "2024-01-01";
+    Foo._records[2].date = "2024-02-01";
+
+    onRpc("web_read_group", ({ kwargs }) => {
+        expect.step(kwargs.order);
+    });
+
+    await mountView({
+        resModel: "foo",
+        type: "list",
+        groupBy: ["foo"],
+        arch: `
+            <list>
+                <field name="foo"/>
+                <field name="date"/>
+            </list>
+        `,
+    });
+
+    await contains(`.o_column_sortable[data-name=date]`).click();
+    await contains(`.o_column_sortable[data-name=date]`).click();
+    expect.verifySteps(["", "date ASC", "date DESC"]);
+});
+
 test(`groups can be sorted on non-aggregable fields if a group isn't folded`, async () => {
     onRpc("web_read_group", ({ kwargs }) => {
         const order = kwargs.order || "default order";
