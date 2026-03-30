@@ -284,7 +284,10 @@ async function discuss_channel_info(request) {
     const DiscussChannel = this.env["discuss.channel"];
 
     const { channel_id } = await parseRequestParams(request);
-    const channel = DiscussChannel.search([["id", "=", channel_id]]);
+    const channel = DiscussChannel.search(
+        [["id", "=", channel_id]],
+        makeKwArgs({ context: { active_test: false } })
+    );
     if (!channel.length) {
         return;
     }
