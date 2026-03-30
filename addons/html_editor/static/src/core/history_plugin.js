@@ -41,7 +41,7 @@ import { EditorCommit } from "../utils/commit";
  * @typedef {(() => void)[]} on_history_reset_handlers
  * @typedef {(() => void)[]} on_history_reset_from_commits_handlers
  * @typedef {((commit: EditorCommit) => void)[]} on_history_written_handlers
- * @typedef {((commit: EditorCommit) => void)[]} on_apply_commit_handlers
+ * @typedef {((commit: EditorCommit, options?: { ensureNewMutations?: boolean }) => void)[]} on_apply_commit_handlers
  * @typedef {((commit: EditorCommit) => void)[]} on_revert_commit_handlers
  * @typedef {((revertedCommit: EditorCommit) => void)[]} on_undone_handlers
  * @typedef {((revertedCommit: EditorCommit) => void)[]} on_redone_handlers
@@ -131,7 +131,7 @@ export class HistoryPlugin extends Plugin {
             { hotkey: "control+y", commandId: "historyRedo", global: true },
             { hotkey: "control+shift+z", commandId: "historyRedo", global: true },
         ],
-        history_data_keys: ["authorTimestamp", "previousCommitId"],
+        history_data_keys: ["authorTimestamp", "commitTimestamp", "batchable", "previousCommitId"],
 
         on_editor_started_handlers: () => {
             this.reset(this.config.content);
@@ -172,27 +172,20 @@ export class HistoryPlugin extends Plugin {
      *
      * @template { EditorCommitData } T
      * @param { object } params
-     * @param { T } [params.data = {}]
      * @param { boolean } [params.batchable = false]
      * @returns { EditorCommit<T> }
      */
-    write({ data = {}, batchable = false } = {}) {
+    write({ batchable = false } = {}) {
         // Set the type of the commit here. That way, the state of undo and redo
         // is truly accessible when executing the `onChange` callback. It is
         // useful for external components if they execute `can(Undo|Redo)`.
         const commit = new EditorCommit({
             data: this.processThrough("pending_commit_data_processors", {
                 batchable,
-                ...data,
-                previousCommitId: this.commits.at(-1)?.id,
+                authorTimestamp: this.authorTimestamp,
             }),
         });
-        if (this.checkPredicates("has_commit_changes_predicates", commit) ?? false) {
-            this.writeCommit(commit);
-            return commit;
-        } else {
-            return false;
-        }
+        return this.writeCommit(commit);
     }
 
     /**
@@ -309,7 +302,9 @@ export class HistoryPlugin extends Plugin {
     writeCommit(commit) {
         // Set the timestamp of the commit or keep the timestamp of the commit
         // it reverts:
-        commit.data.commitTimestamp = commit.data.commitTimestamp ?? Date.now();
+        commit.data.commitTimestamp ??= Date.now();
+        commit.data.authorTimestamp ??= this.authorTimestamp;
+        commit.data.previousCommitId = this.commits.at(-1)?.id;
         // @todo @phoenix should we allow to pause the making of a commit?
         // if (!this.commitsActive) {
         //     return;
@@ -318,14 +313,18 @@ export class HistoryPlugin extends Plugin {
         // this._resetLinkZws();
         // @todo @phoenix sanitize plugin
         // this.sanitize();
-        this.commits.push(commit);
-        // @todo @phoenix add this in the linkzws plugin.
-        // this._setLinkZws();
-        this.resetCurrentData();
-        this.trigger("on_history_written_handlers", commit);
-        // Notify of changes.
-        this.config.onChange?.({ isPreviewing: this.isPreviewing });
-        return commit;
+        if (this.checkPredicates("has_commit_changes_predicates", commit) ?? false) {
+            this.commits.push(commit);
+            // @todo @phoenix add this in the linkzws plugin.
+            // this._setLinkZws();
+            this.resetCurrentData();
+            this.trigger("on_history_written_handlers", commit);
+            // Notify of changes.
+            this.config.onChange?.({ isPreviewing: this.isPreviewing });
+            return commit;
+        } else {
+            return false;
+        }
     }
 
     /**
@@ -348,8 +347,8 @@ export class HistoryPlugin extends Plugin {
      *
      * @param { EditorCommit } commit
      */
-    applyCommit(commit) {
-        this.trigger("on_apply_commit_handlers", commit);
+    applyCommit(commit, { ensureNewMutations = false } = {}) {
+        this.trigger("on_apply_commit_handlers", commit, { ensureNewMutations });
     }
 
     /**

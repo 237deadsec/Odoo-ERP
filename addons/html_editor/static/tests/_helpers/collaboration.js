@@ -1,4 +1,4 @@
-import { DomMutationPlugin } from "@html_editor/core/dom_mutation_plugin";
+import { DomReferencePlugin } from "@html_editor/core/dom_reference_plugin";
 import { CollaborationPlugin } from "@html_editor/others/collaboration/collaboration_plugin";
 import { MAIN_PLUGINS } from "@html_editor/plugin_sets";
 import { createDOMPathGenerator } from "@html_editor/utils/dom_traversal";
@@ -70,7 +70,7 @@ export const setupMultiEditor = async (spec) => {
         let commitIndex = 0;
         EditorCommit.prototype.generateId = () => `fake_id_${commitIndex++}`;
         let nodeIndex = 0;
-        DomMutationPlugin.prototype.generateId = () => `node_id_${nodeIndex++}`;
+        DomReferencePlugin.prototype.generateId = () => `node_id_${nodeIndex++}`;
         let selection;
         const defaultPlugins = MAIN_PLUGINS;
         const base = await setupEditor(spec.contentBefore, {

@@ -180,9 +180,9 @@ export class DomMutationPlugin extends Plugin {
             // which should cancel it.
             this.unstash();
         },
-        on_apply_commit_handlers: (commit) => {
+        on_apply_commit_handlers: (commit, { ensureNewMutations = false } = {}) => {
             if (commit.data.mutations) {
-                this.applyMutations(commit.data.mutations);
+                this.applyMutations(commit.data.mutations, { ensureNewMutations });
                 // TODO AGE: check why reverting a commit involves also setting
                 // its serialized focus and selection, and updating the state,
                 // while _applying_ a commit doesn't. Couldn't we make this more
