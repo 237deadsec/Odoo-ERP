@@ -26,7 +26,7 @@ export class FloatingBlocks extends Interaction {
         this.maximalScale = 0.98;
         this.minimalScale = this.maximalScale;
 
-        this.boxesEls = this.el.querySelectorAll(".s_floating_blocks_block");
+        this.boxesEls = Array.from(this.el.querySelectorAll(".s_floating_blocks_block"));
 
         this.initialGap = 16; // Provide a visual gap by default
         this.stackingGap = this.initialGap * 0.8;
@@ -46,7 +46,7 @@ export class FloatingBlocks extends Interaction {
 
         if (this.boxesEls.length >= 2) {
             // The last block does not need to be animated
-            this.boxesToAnimate = Array.from(this.boxesEls).slice(0, -1);
+            this.boxesToAnimate = this.boxesEls.slice(0, -1);
 
             // Calculate the minimal scale based on number of animated cards.
             // Each card decreases the scale by `this.boxScaleStep`.

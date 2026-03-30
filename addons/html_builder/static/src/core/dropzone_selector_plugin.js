@@ -57,6 +57,10 @@ export class DropZoneSelectorPlugin extends Plugin {
                 exclude: ".s_col_no_resize.row > div, .s_col_no_resize",
                 dropNear: ".row.o_grid_mode > div",
             },
+            {
+                selector: "*",
+                excludeAncestor: ".o_exclude_dropzone",
+            },
         ],
         so_snippet_addition_selectors: ["section", ".parallax", ".s_hr"],
         so_content_addition_selectors: [
