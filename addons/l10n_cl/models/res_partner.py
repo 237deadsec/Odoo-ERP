@@ -22,7 +22,6 @@ class ResPartner(models.Model):
              '4 - Foreigner')
     l10n_cl_activity_description = fields.Char(string='Activity Description', help="Chile: Economic activity.")
 
-    @api.model
     def _commercial_fields(self):
         return super()._commercial_fields() + ['l10n_cl_sii_taxpayer_type']
 

@@ -10,7 +10,6 @@ class ResPartner(models.Model):
 
     l10n_eg_building_no = fields.Char('Building No.')
 
-    @api.model
     def _commercial_fields(self):
         return super()._commercial_fields() + ['l10n_eg_building_no']
 

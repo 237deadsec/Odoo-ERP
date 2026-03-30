@@ -1,3 +1,6 @@
+from contextlib import contextmanager
+from unittest.mock import patch
+
 from odoo import models
 from odoo.tests.common import new_test_user, tagged, TransactionCase, users
 
@@ -110,3 +113,38 @@ class TestResPartner(TransactionCase):
                 self.assertEqual(partner._l10nfr_get_siren(), siren)
                 self.assertEqual(partner._l10nfr_get_institution(), institution)
                 self.assertEqual(partner._l10nfr_siren_to_vat(partner.company_registry), vat)
+
+    @users('employee')
+    def test_contact_sync(self):
+        """ Test l10n_fr specific requirements for sync, notably siret / siren
+        propagation. """
+        test_company, test_contact = (self.test_company_fr + self.test_company_fr_contact).with_env(self.env)
+        brother_contact = self.env['res.partner'].create({
+            'name': 'Brother',
+            'parent_id': test_company.id,
+        })
+        self.assertEqual(brother_contact.company_registry, '73282932000074', 'New siret should be propagated')
+
+        # new siret, new siren -> propagate
+        test_contact.write({
+            'company_registry': '63286832909047',
+        })
+        self.assertEqual(brother_contact.company_registry, '63286832909047', 'New siret should be propagated')
+        self.assertEqual(test_company.company_registry, '63286832909047', 'New siret should be propagated')
+        self.assertEqual(test_contact.company_registry, '63286832909047', 'New siret should be propagated')
+
+        # same siren, just changing institution
+        test_contact.write({
+            'company_registry': '63286832909021',
+        })
+        self.assertEqual(brother_contact.company_registry, '63286832909047', 'Contact changing institution should not change parent siret')
+        self.assertEqual(test_company.company_registry, '63286832909047', 'Contact changing institution should not change parent siret')
+        self.assertEqual(test_contact.company_registry, '63286832909021', 'Contact changing institution should not change parent siret')
+
+        # invalid stuff
+        test_contact.write({
+            'company_registry': 'boudin, pommes, frites',
+        })
+        self.assertEqual(brother_contact.company_registry, '63286832909047', 'Contact changing institution should not change parent siret')
+        self.assertEqual(test_company.company_registry, '63286832909047', 'Contact changing institution should not change parent siret')
+        self.assertEqual(test_contact.company_registry, 'boudin, pommes, frites', 'Contact changing institution should not change parent siret')
