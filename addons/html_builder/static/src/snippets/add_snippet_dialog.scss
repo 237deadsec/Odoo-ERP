@@ -1,6 +1,10 @@
 .o_add_snippet_dialog {
     max-height: $modal-lg !important;
 
+    .btn-success-color-active {
+        --btn-active-color: #{scale-color($o-we-color-success, $lightness: 5%, $saturation: 100%)};
+    }
+
     .modal-body {
         display: flex;
         padding: 0;

@@ -26,6 +26,9 @@ const ParallaxPreview = (I) =>
             this.isZoomOut = this.el.dataset.parallaxType === "zoomOut";
             this.isZoom = this.isZoomIn || this.isZoomOut;
             this.baseScale = this.isZoom ? 1 : this.SCALE;
+            const viewportWidth = this.el.ownerDocument.documentElement.clientWidth;
+            this.isMobilePreviewMode = viewportWidth < 768;
+            this.parallaxRate = this.isMobilePreviewMode ? 2 : this.PARALLAX_RATE;
         }
 
         start() {
@@ -96,7 +99,7 @@ const ParallaxPreview = (I) =>
             const viewportHeight = this.el.ownerDocument.documentElement.clientHeight;
             const relativeScrollProgress = viewportHeight ? rect.top / viewportHeight : 0;
 
-            const parallaxShift = relativeScrollProgress * this.PARALLAX_RATE * 100;
+            const parallaxShift = relativeScrollProgress * this.parallaxRate * 100;
             let scale = this.baseScale;
             let translateY = `calc(50% - ${parallaxShift}px)`;
             if (this.isZoom) {
