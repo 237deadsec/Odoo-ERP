@@ -4,7 +4,8 @@ import { registry } from "@web/core/registry";
 const mainComponents = registry.category("main_components");
 
 export class ConvertInlineContainer extends Component {
-    static template = xml`<div class="o-convert-inline" t-ref="root"></div>`;
+    static template = xml`<div class="o-convert-inline" t-ref="root"
+        style="overflow: hidden; position: relative;"></div>`;
     static props = { share: Object };
 
     setup() {
