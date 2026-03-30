@@ -1,4 +1,5 @@
 from odoo import models, _
+from odoo.tools import html2plaintext
 
 TAX_EXEMPTION_MAPPING = {
     'VATEX-EU-79-C': 'Exempt based on article 79, point c of Council Directive 2006/112/EC',
@@ -84,7 +85,18 @@ class AccountEdiCommon(models.AbstractModel):
         if tax.ubl_cii_tax_category_code:
             reason_code = tax.ubl_cii_tax_exemption_reason_code
             reason_code = FIX_WRONG_CODES_MAPPING.get(reason_code, reason_code)
-            tax_exemption_reason = TAX_EXEMPTION_MAPPING.get(reason_code, _("Exempt from tax") if tax._requires_exemption_reason() else None)
+
+            customer = invoice.partner_id
+            if customer.country_id and customer.country_id.code == 'BE':
+                co_contractant = self.env['account.chart.template'].ref('fiscal_position_template_4', raise_if_not_found=False)
+
+                if co_contractant and customer.property_account_position_id.id == co_contractant.id:
+                    html_note = customer.property_account_position_id.note
+                    note = html2plaintext(html_note) if html_note else ""
+                    tax_exemption_reason = TAX_EXEMPTION_MAPPING.get(reason_code)
+                    tax_exemption_reason = f"{tax_exemption_reason} - {note}" if tax_exemption_reason else note
+            else:
+                tax_exemption_reason = TAX_EXEMPTION_MAPPING.get(reason_code, _("Exempt from tax") if tax._requires_exemption_reason() else None)
             return {
                 'tax_category_code': tax.ubl_cii_tax_category_code,
                 'tax_exemption_reason_code': reason_code,
