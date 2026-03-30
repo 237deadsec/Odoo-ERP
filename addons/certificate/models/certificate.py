@@ -1,8 +1,13 @@
 import base64
 import datetime
 from importlib import metadata
+import re
+from contextlib import suppress
 
 from cryptography import x509
+from cryptography.x509.oid import ExtensionOID
+from cryptography.x509.extensions import ExtensionNotFound
+from cryptography.exceptions import UnsupportedAlgorithm
 from cryptography.hazmat.primitives import constant_time, serialization
 from cryptography.hazmat.primitives.serialization import Encoding, pkcs12
 
@@ -95,6 +100,83 @@ class Certificate(models.Model):
         ondelete='cascade',
     )
     country_code = fields.Char(related='company_id.country_code', depends=['company_id'])
+    issuer_cert_id = fields.Many2one(
+        comodel_name='certificate.certificate',
+        string='Issuer Certificate',
+        compute='_compute_issuer_cert_id',
+    )
+
+    @api.depends('pem_certificate', 'subject_common_name', 'company_id')
+    def _compute_issuer_cert_id(self):
+        self.issuer_cert_id = False
+
+        valid_certs = self.filtered('pem_certificate')
+        if not valid_certs:
+            return
+
+        cert_data = []
+        issuer_cns = set()
+
+        for certificate in valid_certs:
+            try:
+                raw_pem = base64.b64decode(certificate.with_context(bin_size=False).pem_certificate)
+                cert = x509.load_pem_x509_certificate(raw_pem)
+                issuer_name_attrs = cert.issuer.get_attributes_for_oid(x509.NameOID.COMMON_NAME)
+
+                if issuer_name_attrs:
+                    issuer_cn = issuer_name_attrs[0].value
+                    expected_ski = self._get_authority_key_identifier(cert)
+                    cert_data.append({
+                        'certificate': certificate,
+                        'issuer_cn': issuer_cn,
+                        'expected_ski': expected_ski,
+                    })
+                    issuer_cns.add(issuer_cn)
+            except Exception:  # noqa: BLE001
+                pass
+
+        if not issuer_cns:
+            return
+
+        companies = valid_certs.mapped('company_id')
+        potential_issuers = self.with_context(active_test=False).env['certificate.certificate'].search([
+            *self.env['certificate.certificate']._check_company_domain(companies),
+            ('subject_common_name', 'in', list(issuer_cns)),
+            ('pem_certificate', '!=', False),
+            ('id', 'not in', valid_certs.ids),
+        ])
+
+        issuers_by_cn = {}
+        for issuer in potential_issuers:
+            cn = issuer.subject_common_name
+            if cn not in issuers_by_cn:
+                issuers_by_cn[cn] = self.env['certificate.certificate']
+            issuers_by_cn[cn] += issuer
+
+        for data in cert_data:
+            certificate = data['certificate']
+            expected_ski = data['expected_ski']
+
+            valid_candidates = issuers_by_cn.get(data['issuer_cn'], self.env['certificate.certificate']).filtered(
+                lambda i: not i.company_id or i.company_id == certificate.company_id
+            )
+
+            for potential_issuer in valid_candidates:
+                try:
+                    parent_raw_pem = base64.b64decode(potential_issuer.with_context(bin_size=False).pem_certificate)
+                    parent_cert = x509.load_pem_x509_certificate(parent_raw_pem)
+
+                    if expected_ski:
+                        ski = self._get_subject_key_identifier(parent_cert)
+                        if ski == expected_ski:
+                            certificate.issuer_cert_id = potential_issuer.id
+                            break
+                    else:
+                        # Fallback to any of the candidates if extensions are missing
+                        certificate.issuer_cert_id = potential_issuer.id
+                        break
+                except Exception:  # noqa: BLE001
+                    pass
 
     @api.depends('pem_certificate')
     def _compute_private_key(self):
@@ -113,26 +195,31 @@ class Certificate(models.Model):
             if certificate.private_key_id:
                 continue
 
-            # Create the private key in case of PKCS12 File and no private key is set
-            if certificate.content_format == 'pkcs12':
-                content = certificate.with_context(bin_size=False).content
-                pkcs12_password = certificate.pkcs12_password.encode('utf-8') if certificate.pkcs12_password else None
-                key, _cert, _additional_certs = pkcs12.load_key_and_certificates(base64.b64decode(content), pkcs12_password)
+            content = certificate.with_context(bin_size=False).content
+            key_password = certificate.pkcs12_password.encode('utf-8') if certificate.pkcs12_password else None
+            key = None
 
-                if key:
-                    pem_key = base64.b64encode(key.private_bytes(
-                        encoding=Encoding.PEM,
-                        format=serialization.PrivateFormat.PKCS8,
-                        encryption_algorithm=serialization.NoEncryption()
-                    ))
-                    key_id = content_to_key_id.get((pem_key, certificate.company_id.id))
-                    if not key_id:
-                        key_id = self.env['certificate.key'].create({
-                            'name': (certificate.subject_common_name or certificate.name or "") + ".key",
-                            'content': pem_key,
-                            'company_id': certificate.company_id.id,
-                        })
-                    certificate.private_key_id = key_id
+            # Create the private key if using PKCS12 or PEM files and no private key is set
+            if certificate.content_format == 'pkcs12':
+                key, _cert, _additional_certs = pkcs12.load_key_and_certificates(base64.b64decode(content), key_password)
+            elif certificate.content_format == 'pem':
+                with suppress(ValueError, TypeError, UnsupportedAlgorithm):
+                    key = serialization.load_pem_private_key(base64.b64decode(content), password=key_password)
+
+            if key:
+                pem_key = base64.b64encode(key.private_bytes(
+                    encoding=Encoding.PEM,
+                    format=serialization.PrivateFormat.PKCS8,
+                    encryption_algorithm=serialization.NoEncryption()
+                ))
+                key_id = content_to_key_id.get((pem_key, certificate.company_id.id))
+                if not key_id:
+                    key_id = self.env['certificate.key'].create({
+                        'name': (certificate.subject_common_name or certificate.name or "") + ".key",
+                        'content': pem_key,
+                        'company_id': certificate.company_id.id,
+                    })
+                certificate.private_key_id = key_id
 
     @api.depends('content', 'pkcs12_password')
     def _compute_pem_certificate(self):
@@ -149,31 +236,10 @@ class Certificate(models.Model):
                 certificate.loading_error = ""
 
             else:
-                content = base64.b64decode(content)
-                cert = None
+                pkcs12_password = certificate.pkcs12_password.encode('utf-8') if certificate.pkcs12_password else None
+                leaf_pem, _, certificate.content_format = self._parse_certificate_content(content, pkcs12_password)
 
-                # Try to load the certificate in different format starting with DER then PKCS12 and
-                # finally PEM. If none succeeded, we report an error.
-                try:
-                    cert = x509.load_der_x509_certificate(content)
-                    certificate.content_format = 'der'
-                except ValueError:
-                    pass
-                if not cert:
-                    try:
-                        pkcs12_password = certificate.pkcs12_password.encode('utf-8') if certificate.pkcs12_password else None
-                        _key, cert, _additional_certs = pkcs12.load_key_and_certificates(content, pkcs12_password)
-                        certificate.content_format = 'pkcs12'
-                    except ValueError:
-                        pass
-                if not cert:
-                    try:
-                        cert = x509.load_pem_x509_certificate(content)
-                        certificate.content_format = 'pem'
-                    except ValueError:
-                        pass
-
-                if not cert:
+                if not leaf_pem:
                     certificate.pem_certificate = None
                     certificate.subject_common_name = None
                     certificate.content_format = None
@@ -182,6 +248,8 @@ class Certificate(models.Model):
                     certificate.serial_number = None
                     certificate.loading_error = _("This certificate could not be loaded. Either the content or the password is erroneous.")
                     continue
+
+                cert = x509.load_pem_x509_certificate(leaf_pem)
 
                 try:
                     common_name = cert.subject.get_attributes_for_oid(x509.NameOID.COMMON_NAME)
@@ -192,7 +260,7 @@ class Certificate(models.Model):
                 certificate.loading_error = ""
 
                 # Extract certificate data
-                certificate.pem_certificate = base64.b64encode(cert.public_bytes(Encoding.PEM))
+                certificate.pem_certificate = base64.b64encode(leaf_pem)
                 certificate.serial_number = cert.serial_number
                 if parse_version(metadata.version('cryptography')) < parse_version('42.0.0'):
                     certificate.date_start = cert.not_valid_before
@@ -263,6 +331,198 @@ class Certificate(models.Model):
                     )
                     if not constant_time.bytes_eq(pkey_public_key_bytes, cert_public_key_bytes):
                         raise UserError(_("The certificate and public key are not compatible."))
+
+    # -------------------------------------------------------
+    # Content Extraction Logic
+    # -------------------------------------------------------
+    @api.model
+    def _get_subject_key_identifier(self, cert):
+        """ Helper to safely extract the Subject Key Identifier (SKI) """
+        try:
+            return cert.extensions.get_extension_for_oid(ExtensionOID.SUBJECT_KEY_IDENTIFIER).value.digest
+        except ExtensionNotFound:
+            return None
+
+    @api.model
+    def _get_authority_key_identifier(self, cert):
+        """ Helper to safely extract the Authority Key Identifier (AKI) """
+        try:
+            return cert.extensions.get_extension_for_oid(ExtensionOID.AUTHORITY_KEY_IDENTIFIER).value.key_identifier
+        except ExtensionNotFound:
+            return None
+
+    @api.model
+    def _parse_certificate_content(self, content, password=None):
+        content = base64.b64decode(content)
+        leaf_cert = None
+        additional_certs = []
+        content_format = None
+
+        # Try to load the certificate in different format starting with DER then PKCS12 and
+        # finally PEM. If none succeeded, we report an error.
+        try:
+            leaf_cert = x509.load_der_x509_certificate(content)
+            content_format = 'der'
+        except ValueError:
+            pass
+        if not leaf_cert:
+            try:
+                _key, leaf_cert, additional_certs = pkcs12.load_key_and_certificates(content, password)
+                content_format = 'pkcs12'
+            except ValueError:
+                pass
+        if not leaf_cert:
+            try:
+                pattern = (
+                    rb'('
+                    rb'-----BEGIN CERTIFICATE-----'
+                    rb'.*?'
+                    rb'-----END CERTIFICATE-----'
+                    rb')'
+                )
+                leaf_cert, *additional_certs = [
+                    x509.load_pem_x509_certificate(block)
+                    for block in re.findall(pattern, content, flags=re.DOTALL) or [content]
+                ]
+                content_format = 'pem'
+            except ValueError:
+                pass
+
+        leaf_pem = leaf_cert.public_bytes(Encoding.PEM) if leaf_cert else None
+        additional_pems = [c.public_bytes(Encoding.PEM) for c in additional_certs]
+
+        return leaf_pem, additional_pems, content_format
+
+    @api.model
+    def _extract_and_filter_chain(self, content_bytes, password=None):
+        """ Parses a bundle and returns only the certificates forming the leaf's chain """
+        leaf_pem, additional_pems, _ = self._parse_certificate_content(content_bytes, password)
+        if not leaf_pem:
+            return []
+
+        leaf_cert = x509.load_pem_x509_certificate(leaf_pem)
+        all_certs = [leaf_cert] + [x509.load_pem_x509_certificate(pem) for pem in additional_pems]
+
+        ski_to_cert = {}
+        for cert in all_certs:
+            ski = self._get_subject_key_identifier(cert)
+            if ski:
+                ski_to_cert[ski] = cert
+
+        # Build the chain
+        chain = [leaf_cert]
+        current_cert = leaf_cert
+        visited_certs = {leaf_cert}  # Track visited objects to prevent circular signing
+
+        while True:
+            current_ski = self._get_subject_key_identifier(current_cert)
+            current_aki = self._get_authority_key_identifier(current_cert)
+
+            # Stop if there's no AKI, or if we reached a self-signed Root CA (AKI == SKI)
+            if not current_aki or current_aki == current_ski:
+                break
+
+            parent_cert = ski_to_cert.get(current_aki)
+
+            if parent_cert and parent_cert != current_cert:
+                if parent_cert in visited_certs:
+                    break
+
+                chain.append(parent_cert)
+                visited_certs.add(parent_cert)
+                current_cert = parent_cert
+            else:
+                break
+
+        return [c.public_bytes(Encoding.PEM) for c in chain]
+
+    # -------------------------------------------------------
+    # ORM Overrides for Auto-CA Creation
+    # -------------------------------------------------------
+    @api.model_create_multi
+    def create(self, vals_list):
+        records = super().create(vals_list)
+
+        # Skip chain extraction for auto-generated CA records to prevent infinite recursion
+        if self.env.context.get('_is_ca_import'):
+            return records
+
+        for record in records:
+            if record.content and not record.loading_error:
+                record._process_chain_creation()
+
+        return records
+
+    def write(self, vals):
+        res = super().write(vals)
+
+        # Skip chain extraction for auto-generated CA records to prevent infinite recursion
+        if self.env.context.get('_is_ca_import'):
+            return res
+
+        if 'content' in vals or 'pkcs12_password' in vals:
+            for record in self:
+                if record.content and not record.loading_error:
+                    record._process_chain_creation()
+
+        return res
+
+    def _process_chain_creation(self):
+        """ Extracts chain from certificate and creates missing CAs in database """
+        self.ensure_one()
+
+        content_bytes = self.with_context(bin_size=False).content
+        password = self.pkcs12_password.encode('utf-8') if self.pkcs12_password else None
+
+        _, *ca_pems = self._extract_and_filter_chain(content_bytes, password)  # Skip the first one (the leaf, which is already saved)
+        if not ca_pems:
+            return  # Only the leaf, or parsing failed
+
+        ca_data_list = []
+        serial_numbers = []
+        for ca_pem in ca_pems:
+            ca_cert = x509.load_pem_x509_certificate(ca_pem)
+            serial_str = str(ca_cert.serial_number)
+            try:
+                cn_attrs = ca_cert.subject.get_attributes_for_oid(x509.NameOID.COMMON_NAME)
+                cn = cn_attrs[0].value if cn_attrs else ""
+            except ValueError:
+                cn = ""
+
+            ca_data_list.append({
+                'serial_str': serial_str,
+                'cn': cn,
+                'pem_bytes': ca_pem,
+            })
+            serial_numbers.append(serial_str)
+
+        existing_cas = self.with_context(active_test=False).search([
+            *self.env['certificate.certificate']._check_company_domain(self.company_id),
+            ('serial_number', 'in', serial_numbers),
+        ])
+
+        existing_ca_keys = {
+            (ca.serial_number, ca.subject_common_name)
+            for ca in existing_cas
+        }
+
+        ca_create_vals = []
+        for ca_data in ca_data_list:
+            key = (ca_data['serial_str'], ca_data['cn'])
+
+            # If the certificate doesn't exist in the database, then we creat it
+            if key not in existing_ca_keys:
+                ca_create_vals.append({
+                    'name': f"{ca_data['cn']} (CA)",
+                    'content': base64.b64encode(ca_data['pem_bytes']),
+                    'active': False,  # Hide from standard views
+                    'company_id': self.company_id.id,
+                })
+                # Add to the set so we don't create duplicates if the bundle contains the same CA twice
+                existing_ca_keys.add(key)
+
+        if ca_create_vals:
+            self.with_context(_is_ca_import=True).create(ca_create_vals)
 
     # -------------------------------------------------------
     #                   Business Methods                    #
@@ -387,3 +647,24 @@ class Certificate(models.Model):
             raise UserError(_("No private key linked to the certificate, it is required to sign documents."))
 
         return self.private_key_id._sign(message, hashing_algorithm=hashing_algorithm, formatting=formatting)
+
+    def _get_certificate_chain(self):
+        """
+        Retrieves the full certificate chain as a recordset, starting from the current
+        certificate and walking up the issuer_cert_id links.
+
+        :return: A recordset of certificate.certificate objects ordered from Leaf to Root.
+        """
+        self.ensure_one()
+
+        chain = self.env['certificate.certificate']
+        current_cert = self
+        visited_ids = set()
+
+        while current_cert and current_cert.id not in visited_ids:
+            chain += current_cert
+            visited_ids.add(current_cert.id)
+
+            current_cert = current_cert.issuer_cert_id
+
+        return chain
