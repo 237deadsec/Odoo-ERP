@@ -265,6 +265,7 @@ class TestChannelInternals(MailCommon, HttpCase):
                         "res.users": self._filter_users_fields(
                             {
                                 "active": True,
+                                "has_active_call": False,
                                 "id": self.test_user.id,
                                 "employee_ids": [],
                                 "partner_id": self.test_partner.id,

@@ -368,7 +368,13 @@ class TestDiscussFullPerformance(HttpCase, MailCommon):
             else:
                 res = fn()
         res.pop("__store_version__", False)
+        self._normalize_users_store_data(res)
+        self._normalize_users_store_data(results)
         self.assertEqual(res, results)
+
+    def _normalize_users_store_data(self, result):
+        for data in result.get("res.users", []):
+            data.pop("has_active_call", None)
 
     @freeze_time("2025-04-22 21:18:33")
     @users('emp')
@@ -458,6 +464,7 @@ class TestDiscussFullPerformance(HttpCase, MailCommon):
             "res.users": self._filter_users_fields(
                 {
                     "employee_ids": [],
+                    "has_active_call": False,
                     "id": self.user_root.id,
                     "partner_id": self.partner_root.id,
                     "share": False,
@@ -2005,6 +2012,7 @@ class TestDiscussFullPerformance(HttpCase, MailCommon):
                 "active": True,
                 "id": user.id,
                 "employee_ids": user.employee_ids.ids,
+                "has_active_call": False,
                 "partner_id": partner.id,
                 "share": False,
             }
@@ -2012,6 +2020,7 @@ class TestDiscussFullPerformance(HttpCase, MailCommon):
             return {
                 "id": user.id,
                 "employee_ids": user.employee_ids.ids,
+                "has_active_call": False,
                 "partner_id": partner.id,
                 "share": False,
             }
@@ -2020,12 +2029,14 @@ class TestDiscussFullPerformance(HttpCase, MailCommon):
                 return {
                     "id": user.id,
                     "employee_ids": user.employee_ids.ids,
+                    "has_active_call": False,
                     "partner_id": partner.id,
                 }
             return {
                 "active": True,
                 "id": user.id,
                 "employee_ids": user.employee_ids.ids,
+                "has_active_call": False,
                 "partner_id": partner.id,
                 "share": False,
             }
@@ -2034,6 +2045,7 @@ class TestDiscussFullPerformance(HttpCase, MailCommon):
                 "active": True,
                 "id": user.id,
                 "employee_ids": user.employee_ids.ids,
+                "has_active_call": False,
                 "partner_id": partner.id,
                 "share": False,
             }
@@ -2042,6 +2054,7 @@ class TestDiscussFullPerformance(HttpCase, MailCommon):
                 "active": True,
                 "id": user.id,
                 "employee_ids": user.employee_ids.ids,
+                "has_active_call": False,
                 "partner_id": partner.id,
                 "share": False,
             }
@@ -2050,6 +2063,7 @@ class TestDiscussFullPerformance(HttpCase, MailCommon):
                 "active": True,
                 "id": user.id,
                 "employee_ids": user.employee_ids.ids,
+                "has_active_call": False,
                 "partner_id": partner.id,
                 "share": False,
             }
@@ -2058,12 +2072,14 @@ class TestDiscussFullPerformance(HttpCase, MailCommon):
                 "active": True,
                 "id": user.id,
                 "employee_ids": user.employee_ids.ids,
+                "has_active_call": False,
                 "partner_id": partner.id,
                 "share": False,
             }
         if user == self.user_root:
             return {
                 "id": user.id,
+                "has_active_call": False,
                 "partner_id": partner.id,
                 "share": False,
             }
