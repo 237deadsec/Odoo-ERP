@@ -5,6 +5,7 @@ import {
     allowsParagraphRelatedElements,
     isEmpty,
     isNotEditableNode,
+    isPhrasingContent,
 } from "@html_editor/utils/dom_info";
 import {
     closestElement,
@@ -37,20 +38,16 @@ export class SelectionPlaceholderPlugin extends Plugin {
             }
         },
         selection_blocker_predicates: (blocker) => {
-            if (
-                (blocker.nodeType === Node.ELEMENT_NODE &&
-                    blocker.hasAttribute(PLACEHOLDER_ATTRIBUTE)) ||
-                !isBlock(blocker)
-            ) {
-                return false;
-            } else if (isNotEditableNode(blocker)) {
-                return true;
+            if (isNotEditableNode(blocker)) {
+                return isBlock(blocker);
             }
         },
         selection_placeholder_container_predicates: (container) => {
-            if (!container.isContentEditable || !allowsParagraphRelatedElements(container)) {
-                return false;
-            } else if (container.getAttribute("contenteditable") === "true") {
+            if (
+                container.getAttribute("contenteditable") === "true" &&
+                !isPhrasingContent(container) &&
+                allowsParagraphRelatedElements(container)
+            ) {
                 return true;
             }
         },
@@ -115,6 +112,7 @@ export class SelectionPlaceholderPlugin extends Plugin {
         ].filter((element) => isSelectionBlocker(element));
 
         // 2. Add placeholders before and after every blocker where necessary.
+        const marginUpdates = [];
         for (const blocker of blockers) {
             for (const side of ["before", "after"]) {
                 // Get the first non-whitespace sibling.
@@ -128,12 +126,39 @@ export class SelectionPlaceholderPlugin extends Plugin {
                     placeholder.setAttribute(PLACEHOLDER_ATTRIBUTE, "");
                     // Position the placeholder.
                     const siblings = side === "before" ? [sibling, blocker] : [blocker, sibling];
-                    this.applyMargin(placeholder, ...siblings);
-                    // Insert the placeholder.
                     blocker[side](placeholder);
+                    marginUpdates.push({
+                        placeholder,
+                        siblings,
+                    });
                 }
             }
         }
+
+        // READ phase
+        const styleUpdates = [];
+        for (const { placeholder, siblings } of marginUpdates) {
+            const marginBefore = siblings[0] ? getMargin(siblings[0], "bottom") : 0;
+            const marginAfter = siblings[1] ? getMargin(siblings[1], "top") : 0;
+            const middleMargin = Math.abs(marginBefore - marginAfter) / 2;
+            if (middleMargin) {
+                const positiveMargin = Math.abs(
+                    middleMargin - (marginAfter >= marginBefore ? marginAfter : marginBefore)
+                );
+                const negativeMargin = -1 - middleMargin;
+                const marginTop = marginAfter >= marginBefore ? positiveMargin : negativeMargin;
+                const marginBottom = marginAfter >= marginBefore ? negativeMargin : positiveMargin;
+                styleUpdates.push(() => {
+                    placeholder.style.margin = `${marginTop}px 0 ${marginBottom}px`;
+                });
+            }
+        }
+
+        // WRITE phase
+        for (const update of styleUpdates) {
+            update();
+        }
+
         // 3. Reset blinker classes.
         this.resetBlinkerClasses();
     }
