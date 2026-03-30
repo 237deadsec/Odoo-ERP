@@ -406,7 +406,6 @@ class PdpFlow(models.Model):
 
             # Build single XML payload for ALL moves (entire period)
             builder = PdpPayloadBuilder(flow)
-            new_revision = (flow.revision or 0) + 1
             build_result = builder.build(valid_moves, slice_date=None, invalid_collector=invalid_acc)
 
             # Store payload on flow

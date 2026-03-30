@@ -221,7 +221,7 @@ class PdpPayloadBuilder:
         flow = self.flow
         company = flow.company_id
         flow._ensure_tracking_id()
-        issue_dt = flow.issue_datetime or fields.Datetime.now()
+        issue_dt = fields.Datetime.now()
         if isinstance(issue_dt, str):
             issue_dt = fields.Datetime.from_string(issue_dt)
         company_siret = company.siret or ''
@@ -788,7 +788,7 @@ class PdpPayloadBuilder:
 
     def _invoice_identifier(self, move):
         """Return the invoice identifier used in Flux 10 payloads."""
-        return (move.l10n_fr_pdp_invoice_reference or move.name or '').strip()
+        return move.name
 
     def _to_eur(self, amount, currency, company, date):
         """Convert amount to EUR for TVA reporting (G6.23/G6.27)."""

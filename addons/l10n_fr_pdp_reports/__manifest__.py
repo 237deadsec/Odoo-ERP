@@ -3,7 +3,7 @@
     'version': '1.0',
     'category': 'Accounting/Localizations/Reporting',
     'summary': 'PDP Flux 10 e-reporting flow for France',
-    'depends': ['l10n_fr_pdp'],
+    'depends': ['l10n_fr_pdp', 'account_edi_ubl_cii_tax_extension'],
     'data': [
         'security/ir.model.access.csv',
         'data/pdp_cron.xml',
