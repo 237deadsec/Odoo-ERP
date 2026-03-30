@@ -514,6 +514,27 @@ describe("sanitize", () => {
             },
         });
     });
+    test("should sanitize form tag when adding a node", async () => {
+        await testMultiEditor({
+            peerIds: ["c1", "c2"],
+            contentBefore: "<p>abc[c1}{c1][c2}{c2]</p>",
+            afterCreate: (peerInfos) => {
+                const document = peerInfos.c1.editor.document;
+                const i = document.createElement("i");
+                i.innerHTML = '<b>x</b><form><input type="text"/></form>';
+                peerInfos.c1.editor.editable.append(i);
+                addStep(peerInfos.c1.editor);
+                peerInfos.c2.collaborationPlugin.onExternalHistorySteps([
+                    peerInfos.c1.historyPlugin.steps[1],
+                ]);
+            },
+            afterCursorInserted: (peerInfos) => {
+                expect(peerInfos.c2.editor.editable).toHaveInnerHTML(
+                    "<p>abc[c1}{c1][c2}{c2]</p><i><b>x</b></i>"
+                );
+            },
+        });
+    });
     test("should not sanitize contenteditable attribute (check DOMPurify DEFAULT_ALLOWED_ATTR)", async () => {
         await testMultiEditor({
             peerIds: ["c1"],
