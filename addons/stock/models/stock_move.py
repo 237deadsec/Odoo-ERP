@@ -908,6 +908,8 @@ Please change the quantity done or the rounding precision in your settings.""",
             'context': dict(
                 self.env.context,
                 allow_parent_move_picked_reset=True,
+                use_create_lots=self.picking_type_id.use_create_lots,
+                use_existing_lots=self.picking_type_id.use_existing_lots,
             ),
         }
 
@@ -1102,7 +1104,8 @@ Please change the quantity done or the rounding precision in your settings.""",
                 if key in self.env['stock.move.line'] and isinstance(self.env['stock.move.line'][key], models.Model):
                     values[key] = {
                         'id': value,
-                        'display_name': self.env['stock.move.line'][key].browse(value).display_name
+                        'display_name': self.with_context(use_create_lots=context_data.get('use_create_lots'),
+                                                          use_existing_lots=context_data.get('use_existing_lots')).env['stock.move.line'][key].browse(value).display_name
                     }
         if product.lot_sequence_id and first_lot:
             current_sequence = product.lot_sequence_id._get_current_sequence()

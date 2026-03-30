@@ -2,6 +2,7 @@
 # Part of Odoo. See LICENSE file for full copyright and licensing details.
 
 from odoo import api, fields, models
+from odoo.tools import format_date
 
 
 class StockQuant(models.Model):
@@ -34,6 +35,12 @@ class StockQuant(models.Model):
         for quant in self:
             if quant.use_expiration_date and quant.removal_date and quant.removal_date <= current_date:
                 quant.available_quantity = 0
+
+    def _compute_display_name(self):
+        super()._compute_display_name()
+        for quant in self:
+            if quant.use_expiration_date and quant.removal_date:
+                quant.display_name = f"{quant.display_name} - {format_date(self.env, quant.removal_date, date_format='MMM d, yyyy')}"
 
     def _set_view_context(self):
         self_with_context = self
