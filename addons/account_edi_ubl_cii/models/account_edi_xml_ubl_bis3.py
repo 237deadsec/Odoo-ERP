@@ -280,6 +280,79 @@ class AccountEdiXmlUBLBIS3(models.AbstractModel):
         })
         vals['vals']['monetary_total_vals']['currency_dp'] = 2
 
+        # [BR-S-08] cac:TaxSubtotal -> cbc:TaxableAmount should be computed based on the
+        # cbc:LineExtensionAmount of each line linked to the tax when cac:TaxCategory -> cbc:ID is S
+        # (Standard Rate).
+        # We also need to merge subtotals with the same category and rate as required by Peppol.
+        for tax_total_vals in vals['vals']['tax_total_vals']:
+            if tax_total_vals['currency'] != invoice.currency_id:
+                continue
+
+            merged_subtotals = {}
+            for subtotal_vals in tax_total_vals.get('tax_subtotal_vals', []):
+                # subtotal_vals['percent'] might have been popped by _get_invoice_tax_totals_vals_list
+                # but it should still be in subtotal_vals['tax_category_vals']['percent']
+                category_id = subtotal_vals.get('tax_category_vals', {}).get('id')
+                percent = subtotal_vals.get('tax_category_vals', {}).get('percent')
+                key = (category_id, percent)
+
+                if key not in merged_subtotals:
+                    merged_subtotals[key] = subtotal_vals
+                else:
+                    # Merge taxable_amount and tax_amount
+                    merged_subtotals[key]['taxable_amount'] += subtotal_vals['taxable_amount']
+                    merged_subtotals[key]['tax_amount'] += subtotal_vals['tax_amount']
+
+            # Update the list with merged subtotals
+            tax_total_vals['tax_subtotal_vals'] = list(merged_subtotals.values())
+
+            # [BR-S-08] cac:TaxSubtotal -> cbc:TaxableAmount should be computed based on the
+            # cbc:LineExtensionAmount of each line linked to the tax when cac:TaxCategory -> cbc:ID is S
+            # (Standard Rate).
+            for subtotal_vals in tax_total_vals['tax_subtotal_vals']:
+                if subtotal_vals.get('tax_category_vals', {}).get('id') == 'S':
+                    percent = subtotal_vals['tax_category_vals'].get('percent')
+
+                    sum_lines_extension_amount = 0.0
+                    for line_vals in vals['vals']['line_vals']:
+                        for tax_category_vals in line_vals['item_vals']['classified_tax_category_vals']:
+                            if tax_category_vals['id'] == 'S' and tax_category_vals['percent'] == percent:
+                                sum_lines_extension_amount += line_vals['line_extension_amount']
+                                break
+
+                    for allowance_charge_vals in vals['vals']['allowance_charge_vals']:
+                        for tax_category_vals in allowance_charge_vals['tax_category_vals']:
+                            if tax_category_vals['id'] == 'S' and tax_category_vals['percent'] == percent:
+                                if allowance_charge_vals['charge_indicator'] == 'true':
+                                    sum_lines_extension_amount += allowance_charge_vals['amount']
+                                else:
+                                    sum_lines_extension_amount -= allowance_charge_vals['amount']
+                                break
+
+                    if invoice.currency_id.compare_amounts(sum_lines_extension_amount, subtotal_vals['taxable_amount']) != 0:
+                        # If the sum of lines is different from the taxable_amount, we check if it's
+                        # a rounding issue or a manual/rounding adjustment.
+                        # If the TaxAmount still matches (sum_lines * percent), we can safely update taxable_amount.
+                        # This handles the BR-S-08 while trying to respect BR-CO-17.
+                        new_tax_amount = invoice.currency_id.round(sum_lines_extension_amount * (percent / 100.0))
+                        
+                        if invoice.currency_id.compare_amounts(new_tax_amount, subtotal_vals['tax_amount']) == 0:
+                            # The tax amount is already consistent with the sum of lines.
+                            # Just update the taxable_amount to satisfy BR-S-08.
+                            subtotal_vals['taxable_amount'] = sum_lines_extension_amount
+                        else:
+                            # If they are different, it might be a manual adjustment or cash rounding.
+                            # We only update if the delta is very small (rounding).
+                            # Otherwise we keep Odoo's values to avoid breaking accounting totals.
+                            tax_delta = new_tax_amount - subtotal_vals['tax_amount']
+                            if abs(tax_delta) <= 0.05: # Small threshold for automatic rounding fix
+                                subtotal_vals['taxable_amount'] = sum_lines_extension_amount
+                                subtotal_vals['tax_amount'] = new_tax_amount
+                                tax_total_vals['tax_amount'] += tax_delta
+                                monetary_vals = vals['vals']['monetary_total_vals']
+                                monetary_vals['tax_inclusive_amount'] += tax_delta
+                                monetary_vals['payable_amount'] += tax_delta
+
         # [NL-R-001] For suppliers in the Netherlands, if the document is a creditnote, the document MUST
         # contain an invoice reference (cac:BillingReference/cac:InvoiceDocumentReference/cbc:ID)
         if vals['supplier'].country_id.code == 'NL' and 'refund' in invoice.move_type:
