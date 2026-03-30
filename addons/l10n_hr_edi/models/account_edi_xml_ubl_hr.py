@@ -408,8 +408,12 @@ class AccountEdiXmlUBLHR(models.AbstractModel):
             logs += tax_logs
             if not line_values['product_uom_id']:
                 line_values.pop('product_uom_id')  # if no uom, pop it so it's inferred from the product_id
+
+            line_charges = self._retrieve_line_charges(invoice, line_values, line_values['tax_ids'])
+            if not line_values.get('price_subtotal') and not line_charges:
+                continue
             lines_values.append(line_values)
-            lines_values += self._retrieve_line_charges(invoice, line_values, line_values['tax_ids'])
+            lines_values += line_charges
         return lines_values, logs
 
     def _retrieve_line_vals(self, tree, document_type=False, qty_factor=1):
