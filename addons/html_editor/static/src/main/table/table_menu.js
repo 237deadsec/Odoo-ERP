@@ -114,13 +114,11 @@ export class TableMenu extends Component {
             });
         } else {
             const isLTR = direction === "ltr";
-            const inlineStartOffset = isLTR
-                ? left
-                : containerRect.right - (frameRect.left + targetRect.right);
+            const insetInlineStart = (isLTR ? -1 : 1) * left;
             Object.assign(this.overlayEl.style, {
                 position: "absolute",
                 top: `${top}px`,
-                insetInlineStart: `${inlineStartOffset - this.overlayEl.offsetWidth}px`,
+                insetInlineStart: `${insetInlineStart}px`,
                 height: `${targetRect.height}px`,
             });
         }
