@@ -7,7 +7,7 @@ import { SettingHeader } from "./settings/setting_header";
 import { SettingsBlock } from "./settings/settings_block";
 import { SettingsApp } from "./settings/settings_app";
 import { SettingsPage } from "./settings/settings_page";
-
+import { normalize } from "@web/core/l10n/utils";
 
 export class SettingsFormRenderer extends FormRenderer {
     static components = {
@@ -32,6 +32,26 @@ export class SettingsFormRenderer extends FormRenderer {
     }
 
     get shouldAutoFocus() {
+        return false;
+    }
+
+    isSettingVisible(fieldName, string, help, blockTitle, blockTip) {
+        if (!this.searchState.value) {
+            return true;
+        }
+        // This should be done in the begining !! in the Controller !
+        const normalizedSearchValue = normalize(this.searchState.value);
+        const blockTexts = [blockTitle, blockTip].join();
+        if (normalize(blockTexts).includes(normalizedSearchValue)) {
+            return true;
+        }
+        const settingTexts = [
+            string ? string : this.props.record?.fields[fieldName]?.string,
+            help,
+        ].join();
+        if (normalize(settingTexts).includes(normalizedSearchValue)) {
+            return true;
+        }
         return false;
     }
 }
