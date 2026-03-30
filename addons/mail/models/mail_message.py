@@ -955,7 +955,7 @@ class MailMessage(models.Model):
         store = Store().add(notifications.mail_message_id, "_store_message_fields")
         self.env.user._bus_send(
             "mail.message/mark_as_unread",
-            {"message_ids": notifications.mail_message_id.ids, "store_data": store.get_result()},
+            {"message_ids": notifications.mail_message_id.ids, "store_data": store},
         )
 
     @api.model
