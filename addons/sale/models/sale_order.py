@@ -411,13 +411,7 @@ class SaleOrder(models.Model):
         string="Tags",
     )
 
-    # Remaining non-stored computed fields (hide/make fields readonly, ...)
-    advantage_tax_excl = fields.Monetary(
-        string="Advantage (tax excluded)", compute="_compute_advantages"
-    )
-    advantage_tax_incl = fields.Monetary(
-        string="Advantage (tax included)", compute="_compute_advantages"
-    )
+    # Remaining non stored computed fields (hide/make fields readonly, ...)
     country_code = fields.Char(
         related="company_id.account_fiscal_country_id.code", string="Country code"
     )
@@ -896,30 +890,28 @@ class SaleOrder(models.Model):
                 tx.amount for tx in order.transaction_ids if tx.state in ("authorized", "done")
             )
 
-    def _compute_advantages(self):
-        for order in self:
-            total = subtotal = 0.0
-            for line in order.order_line:
-                base_line = line._get_base_line()
-                discount_factor = (
-                    (1 - base_line["discount"] / 100) if base_line["discount"] != 100 else 1
-                )
-                incl_tax_discounted_price = base_line["tax_details"]["raw_total_included_currency"]
-                incl_tax_original_price = incl_tax_discounted_price / discount_factor
-                excl_tax_discounted_price = base_line["tax_details"]["raw_total_excluded_currency"]
-                excl_tax_original_price = excl_tax_discounted_price / discount_factor
-                total += (
-                    incl_tax_discounted_price - incl_tax_original_price
-                    if incl_tax_original_price > 0
-                    else incl_tax_discounted_price
-                )
-                subtotal += (
-                    excl_tax_discounted_price - excl_tax_original_price
-                    if excl_tax_original_price > 0
-                    else excl_tax_discounted_price
-                )
-            order.advantage_tax_incl = total
-            order.advantage_tax_excl = subtotal
+    def _get_advantages(self):
+        """Compute advantages (tax included/excluded) for a sale order with discounts."""
+        self.ensure_one()
+        total_excluded = total_included = 0
+        AccountTax = self.env["account.tax"]
+
+        for line in self.order_line:
+            base_line = line._prepare_base_line_for_taxes_computation(discount=0)
+            # Exclude global discounts and down payments
+            if not base_line.get("special_type"):
+                AccountTax._add_tax_details_in_base_line(base_line, self.company_id)
+                AccountTax._round_base_lines_tax_details([base_line], self.company_id)
+                total_excluded += base_line["tax_details"]["total_excluded_currency"]
+                total_included += base_line["tax_details"]["total_included_currency"]
+
+        advantage_tax_excl = self.amount_untaxed - total_excluded
+        advantage_tax_incl = self.amount_total - total_included
+
+        if not float_is_zero(advantage_tax_incl, precision_rounding=self.currency_id.rounding):
+            return advantage_tax_excl, advantage_tax_incl
+
+        return False, False
 
     @api.depends("order_line.qty_delivered", "order_line.product_uom_qty", "state")
     def _compute_delivery_status(self):

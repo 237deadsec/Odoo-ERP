@@ -945,8 +945,12 @@ class SaleOrderLine(models.Model):
 
     @api.depends("product_uom_qty", "discount", "price_unit", "tax_ids")
     def _compute_amount(self):
+        AccountTax = self.env["account.tax"]
         for line in self:
-            base_line = line._get_base_line()
+            company = line.company_id or self.env.company
+            base_line = line._prepare_base_line_for_taxes_computation()
+            AccountTax._add_tax_details_in_base_line(base_line, company)
+            AccountTax._round_base_lines_tax_details([base_line], company)
             line.price_subtotal = base_line["tax_details"]["total_excluded_currency"]
             line.price_total = base_line["tax_details"]["total_included_currency"]
             line.price_tax = line.price_total - line.price_subtotal
@@ -1055,15 +1059,6 @@ class SaleOrderLine(models.Model):
     @api.model
     def _get_delivered_quantity_by_analytic_domain(self):
         return Domain("amount", "<=", 0.0)
-
-    def _get_base_line(self):
-        self.ensure_one()
-        AccountTax = self.env["account.tax"]
-        company = self.company_id or self.env.company
-        base_line = self._prepare_base_line_for_taxes_computation()
-        AccountTax._add_tax_details_in_base_line(base_line, company)
-        AccountTax._round_base_lines_tax_details([base_line], company)
-        return base_line
 
     def _get_downpayment_state(self):
         self.ensure_one()

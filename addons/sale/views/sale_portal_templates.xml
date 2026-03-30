@@ -190,20 +190,31 @@
                         </div>
 
                         <t t-if="not sale_order.is_expired and sale_order.state in ['draft', 'sent']">
+                            <t t-set="advantages" t-value="sale_order._get_advantages()"/>
+                            <t t-set="advantage_tax_excl" t-value="advantages[0]"/>
+                            <t t-set="advantage_tax_incl" t-value="advantages[1]"/>
                             <div
-                                t-if="sale_order.advantage_tax_incl &lt; 0"
+                                t-if="advantage_tax_incl"
                                 class="list-group-item flex-grow-1"
                                 name="sale_order_advantage"
                             >
                                 <small><b class="text-muted">Your advantage</b></small>
                                 <h4
-                                    t-field="sale_order.advantage_tax_incl"
+                                    t-out="advantage_tax_incl"
+                                    t-options="{
+                                        'widget': 'monetary',
+                                        'display_currency': sale_order.currency_id,
+                                    }"
                                     class="text-success mb-0"
                                     data-id="total_advantage"
                                 />
                                 <small>
                                     (<span
-                                        t-field="sale_order.advantage_tax_excl"
+                                        t-out="advantage_tax_excl"
+                                        t-options="{
+                                            'widget': 'monetary',
+                                            'display_currency': sale_order.currency_id,
+                                        }"
                                         data-id="subtotal_advantage"
                                     /> Excl. Tax)
                                 </small>

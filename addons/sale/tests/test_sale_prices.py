@@ -539,23 +539,27 @@ class TestSalePrices(SaleCommon):
         sale_order._recompute_prices()
 
         self.assertTrue(all(line.discount == 5 for line in sale_order.order_line))
-        self.assertEqual(sale_order.advantage_tax_excl, sale_order.amount_untaxed - so_amount)
+        advantage_tax_excl, _ = sale_order._get_advantages()
+        # advantage_tax_ecl = amount_untaxed (with discounts) - amount untaxed (without discounts)
+        self.assertEqual(advantage_tax_excl, sale_order.amount_untaxed - so_amount)
         self.assertEqual(sale_order.amount_total, 0.95 * so_amount)
 
         pricelist.item_ids = [Command.create({"price_discount": 5, "compute_price": "formula"})]
         sale_order._recompute_prices()
 
         self.assertTrue(all(line.discount == 0 for line in sale_order.order_line))
-        self.assertEqual(sale_order.advantage_tax_excl, sale_order.amount_untaxed - so_amount)
+        advantage_tax_excl, _ = sale_order._get_advantages()
+        # No advantage as no discounts were applied, the pricelist only lowered the price_unit
+        self.assertEqual(advantage_tax_excl, False)
         self.assertEqual(sale_order.amount_total, 0.95 * so_amount)
 
         # Test taking off the pricelist
         sale_order.pricelist_id = False
         sale_order._recompute_prices()
-        sale_order.invalidate_recordset(["advantage_tax_excl"])
 
         self.assertTrue(all(line.discount == 0 for line in sale_order.order_line))
-        self.assertEqual(sale_order.advantage_tax_excl, sale_order.amount_untaxed - so_amount)
+        advantage_tax_excl, _ = sale_order._get_advantages()
+        self.assertEqual(advantage_tax_excl, False)
         self.assertEqual(
             sale_order.amount_total,
             start_so_amount,
@@ -1025,21 +1029,21 @@ class TestSalePrices(SaleCommon):
         order_line = order.order_line
 
         # test discount and qty 1
-        self.assertEqual(order.advantage_tax_excl, -1.0)
+        advantage_tax_excl, _ = order._get_advantages()
+        self.assertEqual(advantage_tax_excl, -1.0)
         self.assertEqual(order_line.price_subtotal, 99.0)
 
         # more quantity 1 -> 3
         order_line.write({"product_uom_qty": 3.0, "price_unit": 100.0, "discount": 1.0})
-        order.invalidate_recordset(["advantage_tax_excl"])
-
-        self.assertEqual(order.advantage_tax_excl, -3.0)
+        advantage_tax_excl, _ = order._get_advantages()
+        self.assertEqual(advantage_tax_excl, -3.0)
         self.assertEqual(order_line.price_subtotal, 297.0)
 
         # undiscounted
         order_line.discount = 0.0
-        order.invalidate_recordset(["advantage_tax_excl"])
         self.assertEqual(order_line.price_subtotal, 300.0)
-        self.assertEqual(order.advantage_tax_excl, 0.0)
+        advantage_tax_excl, _ = order._get_advantages()
+        self.assertEqual(advantage_tax_excl, False)
 
         # Same with an included-in-price tax
         order = order.copy()
@@ -1055,9 +1059,9 @@ class TestSalePrices(SaleCommon):
         line.discount = 50.0
         order.action_confirm()
 
-        # 300 with 10% incl tax -> 272.72 total tax excluded without discount
-        # 136.36 price tax excluded with discount applied
-        self.assertEqual(order.advantage_tax_excl, -136.36)
+        # 300 with 10% incl tax -> 272.73 total tax excluded without a discount
+        advantage_tax_excl, _ = order._get_advantages()
+        self.assertEqual(advantage_tax_excl, -136.37)
         self.assertEqual(line.price_subtotal, 136.36)
 
     def test_product_quantity_rounding(self):
@@ -1196,8 +1200,9 @@ class TestSalePrices(SaleCommon):
             [self.discount, self.discount],
             "Discount should apply to combo item lines",
         )
+        advantage_tax_excl, _ = order._get_advantages()
         self.assertEqual(
-            order.advantage_tax_excl, -1.0, msg="Pricelist discount should be applied to quotation"
+            advantage_tax_excl, -1.0, msg="Pricelist discount should be applied to quotation"
         )
 
     def test_so_included_tax_mapping(self):
