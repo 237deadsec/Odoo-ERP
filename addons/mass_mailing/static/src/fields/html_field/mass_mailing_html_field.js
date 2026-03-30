@@ -439,6 +439,13 @@ export class MassMailingHtmlField extends HtmlField {
             );
         this.lastValue = normalizeHTML(value, this.clearElementToCompare.bind(this));
         const valueFragment = parseHTML(document, value);
+        if (this.editor.config.direction === "rtl") {
+            Array.from(valueFragment.children).forEach(child => {
+                if (!child.hasAttribute('dir')) {
+                    child.setAttribute('dir', this.editor.config.direction);
+                }
+            });
+        }
         let inlineValue;
         try {
             inlineValue = await this.converter.convertToEmailHtml(valueFragment, {
