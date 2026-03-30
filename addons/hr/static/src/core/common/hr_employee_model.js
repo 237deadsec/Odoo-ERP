@@ -18,6 +18,8 @@ export class HrEmployee extends Record {
     work_location_id = fields.One("hr.work.location");
     /** @type {string} */
     work_phone;
+    /** @type {Boolean} */
+    active;
 }
 
 HrEmployee.register();
