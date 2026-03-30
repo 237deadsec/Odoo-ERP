@@ -13,6 +13,7 @@ import { useThrottleForAnimation } from "@web/core/utils/timing";
 import { effect } from "@web/core/utils/reactive";
 import { KeepLast } from "@web/core/utils/concurrency";
 import { _t } from "@web/core/l10n/translation";
+import { closestScrollableY } from "@web/core/utils/scrolling";
 
 export class ThemeSelector extends Component {
     static template = "mass_mailing.ThemeSelector";
@@ -73,7 +74,25 @@ export class ThemeSelector extends Component {
             const height = Math.trunc(
                 this.themeSelectorWrapperRef.el.getBoundingClientRect().height
             );
-            iframe.style.height = height + "px";
+
+            // We want the iframe to take as much space on the screen as can fit in the wrapper
+            // However, if reducing the size of the frame would cause the scrollable element to no longer become scrollable
+            // (i.e. difference between old height and new height is larger than the difference between scrollable's scrollHeight and clientHeight)
+            // then we don't resize the frame down to avoid flickering on Chromium-based browsers.
+            const scrollable = closestScrollableY(iframe);
+            let adjustHeight = true;
+            if (
+                scrollable &&
+                // scrollable.classList.contains("o_form_sheet_bg") &&
+                // scrollable.scrollHeight > scrollable.clientHeight &&
+                iframe.style.height &&
+                iframe.clientHeight - height >= scrollable.scrollHeight - scrollable.clientHeight
+            ) {
+                adjustHeight = false;
+            }
+            if (adjustHeight) {
+                iframe.style.height = height + "px";
+            }
         });
         onMounted(() => {
             this.htmlResizeObserver = new ResizeObserver(this.throttledResize);
