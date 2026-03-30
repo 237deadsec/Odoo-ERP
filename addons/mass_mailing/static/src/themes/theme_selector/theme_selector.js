@@ -83,6 +83,8 @@ export class ThemeSelector extends Component {
             let adjustHeight = true;
             if (
                 scrollable &&
+                // scrollable.classList.contains("o_form_sheet_bg") &&
+                // scrollable.scrollHeight > scrollable.clientHeight &&
                 iframe.style.height &&
                 iframe.clientHeight - height >= scrollable.scrollHeight - scrollable.clientHeight
             ) {
