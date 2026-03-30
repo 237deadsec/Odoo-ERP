@@ -351,3 +351,4 @@ class BusCase(BaseCase):
             format_notifications("\nExpected notifications:", expected_list)
             format_notifications("\nReceived notifications:", received_list)
             raise AssertionError("\n".join(error_parts))
+        self.env.invalidate_all()  # Mimic the old behavior, necessary for test_60_rtc_sync_sessions_should_gc_and_return_outdated_and_active_sessions
