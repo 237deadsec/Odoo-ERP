@@ -55,7 +55,9 @@ class IapAccount(models.Model):
         return super().web_read(*args, **kwargs)
 
     def web_save(self, *args, **kwargs):
-        return super(IapAccount, self.with_context(disable_iap_fetch=True)).web_save(*args, **kwargs)
+        if self:
+            return super(IapAccount, self.with_context(disable_iap_fetch=True)).web_save(*args, **kwargs)
+        return super().web_save(*args, **kwargs)
 
     def write(self, values):
         res = super().write(values)
