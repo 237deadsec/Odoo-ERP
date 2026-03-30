@@ -144,14 +144,13 @@ class TestSaleMrpFlowCommon(ValuationReconciliationTestCommon, TestSaleCommon):
 
     @classmethod
     def _cls_create_product(cls, name, uom_id, routes=()):
-        p = Form(cls.env['product.product'])
-        p.name = name
-        p.tracking = 'none'
-        p.uom_id = uom_id
-        p.route_ids.clear()
-        for r in routes:
-            p.route_ids.add(r)
-        return p.save()
+        product = cls.env['product.product'].create({
+            'name': name,
+            'uom_id': uom_id.id,
+            'type': 'consu',
+            'route_ids': [Command.set([route.id for route in routes])],
+        })
+        return product
 
         # Helper to process quantities based on a dict following this structure :
         #
