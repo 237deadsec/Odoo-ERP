@@ -2,6 +2,22 @@
 from odoo import models
 from odoo.addons.account.models.chart_template import template
 
+CA_STATE_FISCAL_POSITION = {
+    'AB': 'fiscal_position_template_ab',
+    'BC': 'fiscal_position_template_bc',
+    'MB': 'fiscal_position_template_mb',
+    'NB': 'fiscal_position_template_nb',
+    'NL': 'fiscal_position_template_nl',
+    'NS': 'fiscal_position_template_ns',
+    'NT': 'fiscal_position_template_nt',
+    'NU': 'fiscal_position_template_nu',
+    'ON': 'fiscal_position_template_on',
+    'PE': 'fiscal_position_template_pe',
+    'QC': 'fiscal_position_template_qc',
+    'SK': 'fiscal_position_template_sk',
+    'YT': 'fiscal_position_template_yt',
+}
+
 
 class AccountChartTemplate(models.AbstractModel):
     _inherit = 'account.chart.template'
@@ -54,6 +70,18 @@ class AccountChartTemplate(models.AbstractModel):
                 'account_stock_variation_id': 'l10n_ca_512207',
             },
         }
+
+    @template('ca_2023', 'account.fiscal.position')
+    def _get_ca_account_fiscal_position(self):
+        """ Ensure the appropriate domestic_fiscal_position_id gets set. """
+        fiscal_position_xmlid = CA_STATE_FISCAL_POSITION.get(self.env.company.state_id.code)
+        if fiscal_position_xmlid:
+            return {
+                fiscal_position_xmlid: {
+                    'sequence': 1,
+                }
+            }
+        return {}
 
     def _get_accounts_data_values(self, company, template_data, bank_prefix='', code_digits=0):
         accounts_data = super()._get_accounts_data_values(company, template_data, bank_prefix=bank_prefix, code_digits=code_digits)
