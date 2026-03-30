@@ -18,10 +18,6 @@ export class SelectionField extends Component {
         placeholder: { type: String, optional: true },
         required: { type: Boolean, optional: true },
         domain: { type: [Array, Function], optional: true },
-        autosave: { type: Boolean, optional: true },
-    };
-    static defaultProps = {
-        autosave: false,
     };
 
     setup() {
@@ -104,28 +100,23 @@ export class SelectionField extends Component {
     }
 
     onChange(value) {
+        const autosave = Boolean(!this.props.record.isInEdition);
         switch (this.type) {
             case "many2one":
                 if (value === null) {
-                    this.props.record.update(
-                        { [this.props.name]: false },
-                        { save: this.props.autosave }
-                    );
+                    this.props.record.update({ [this.props.name]: false }, { save: autosave });
                 } else {
                     const option = this.options.find((option) => option[0] === value);
                     this.props.record.update(
                         {
                             [this.props.name]: { id: option[0], display_name: option[1] },
                         },
-                        { save: this.props.autosave }
+                        { save: autosave }
                     );
                 }
                 break;
             case "selection":
-                this.props.record.update(
-                    { [this.props.name]: value ?? false },
-                    { save: this.props.autosave }
-                );
+                this.props.record.update({ [this.props.name]: value ?? false }, { save: autosave });
                 break;
         }
     }
@@ -146,7 +137,6 @@ export const selectionField = {
     isEmpty: (record, fieldName) => record.data[fieldName] === false,
     extractProps({ viewType, placeholder }, dynamicInfo) {
         const props = {
-            autosave: viewType === "kanban",
             placeholder,
             required: dynamicInfo.required,
             domain: dynamicInfo.domain,

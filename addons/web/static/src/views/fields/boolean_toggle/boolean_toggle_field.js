@@ -6,13 +6,13 @@ export class BooleanToggleField extends BooleanField {
     static template = "web.BooleanToggleField";
     static props = {
         ...BooleanField.props,
-        autosave: { type: Boolean, optional: true },
     };
 
     async onChange(newValue) {
         this.state.value = newValue;
         const changes = { [this.props.name]: newValue };
-        await this.props.record.update(changes, { save: this.props.autosave });
+        const autosave = Boolean(!this.props.record.isInEdition);
+        await this.props.record.update(changes, { save: autosave });
     }
 }
 
@@ -20,20 +20,8 @@ export const booleanToggleField = {
     ...booleanField,
     component: BooleanToggleField,
     displayName: _t("Toggle"),
-    supportedOptions: [
-        {
-            label: _t("Autosave"),
-            name: "autosave",
-            type: "boolean",
-            default: true,
-            help: _t(
-                "If checked, the record will be saved immediately when the field is modified."
-            ),
-        },
-    ],
-    extractProps({ options }, dynamicInfo) {
+    extractProps(dynamicInfo) {
         return {
-            autosave: "autosave" in options ? Boolean(options.autosave) : true,
             readonly: dynamicInfo.readonly,
         };
     },

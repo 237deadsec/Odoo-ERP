@@ -6,7 +6,6 @@ export class ColorField extends Component {
     static template = "web.ColorField";
     static props = {
         ...standardFieldProps,
-        autosave: { type: Boolean, optional: true },
     };
 
     get color() {
@@ -14,26 +13,17 @@ export class ColorField extends Component {
     }
 
     onChange(ev) {
-        this.props.record.update(
-            { [this.props.name]: ev.target.value },
-            { save: this.props.autosave }
-        );
+        const autosave = Boolean(!this.props.record.isInEdition);
+        this.props.record.update({ [this.props.name]: ev.target.value }, { save: autosave });
     }
 }
 
 export const colorField = {
     component: ColorField,
     supportedTypes: ["char"],
-    extractProps({ viewType, options }, dynamicInfo) {
-        let autosave = false;
-        if ("autosave" in options) {
-            autosave = Boolean(options.autosave);
-        } else if (["list", "kanban"].includes(viewType)) {
-            autosave = true;
-        }
+    extractProps(_, dynamicInfo) {
         return {
             readonly: dynamicInfo.readonly,
-            autosave,
         };
     },
 };
