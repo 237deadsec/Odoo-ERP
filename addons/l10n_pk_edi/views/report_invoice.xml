@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <template id="l10n_pk_edi_report_invoice_document_inherit" inherit_id="account.report_invoice_document" primary="True">
+        <xpath expr="//div[@id='qrcode']" position="after">
+            <div id="logo_fbr" class="d-flex mb-3 avoid-page-break-inside">
+                <img class="img-fluid" src="/l10n_pk_edi/static/src/img/img_fbr_einvoice.png"/>
+            </div>
+        </xpath>
+        <xpath expr="//p[@name='payment_communication']" position="inside">
+            <t t-if="o.l10n_pk_edi_reference">
+                FBR Invoice Number: <span class="fw-bold" t-field="o.l10n_pk_edi_reference"/>
+            </t>
+        </xpath>
+    </template>
+</odoo>
