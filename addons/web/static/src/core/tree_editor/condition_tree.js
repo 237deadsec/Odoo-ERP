@@ -103,6 +103,16 @@ export function condition(path, operator, value, negate = false, isProperty = fa
     return { type: "condition", path, operator, value, negate, isProperty };
 }
 
+/**
+ * Clones a condition and applies updates, preserving all other metadata.
+ * @param {Condition} c
+ * @param {Object} updates
+ * @returns {Condition}
+ */
+export function updateCondition(c, updates) {
+    return { ...c, ...updates, type: "condition" };
+}
+
 export const TRUE_TREE = condition(1, "=", 1);
 export const FALSE_TREE = condition(0, "=", 1);
 
