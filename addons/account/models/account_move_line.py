@@ -701,6 +701,7 @@ class AccountMoveLine(models.Model):
         # get the where clause
         query = self._where_calc(list(self.env.context.get('domain_cumulated_balance') or []))
         sql_order = self._order_to_sql(self.env.context.get('order_cumulated_balance'), query, reverse=True)
+<<<<<<< 5f2bcbc8971a4a52841ac1580594227d13f80a9d
         result = dict(self.env.execute_query(query.select(
             SQL.identifier(query.table, "id"),
             SQL(
@@ -709,6 +710,43 @@ class AccountMoveLine(models.Model):
                 sql_order,
             ),
         )))
+||||||| 2a14c9b113cd61f9f66945533d43630c3a180668
+        order_string = self.env.cr.mogrify(sql_order).decode()
+        from_clause, where_clause, where_clause_params = query.get_sql()
+        sql = """
+            SELECT account_move_line.id, SUM(account_move_line.balance) OVER (
+                ORDER BY %(order_by)s
+                ROWS BETWEEN UNBOUNDED PRECEDING AND CURRENT ROW
+            )
+            FROM %(from)s
+            WHERE %(where)s
+        """ % {'from': from_clause, 'where': where_clause or 'TRUE', 'order_by': order_string}
+        self.env.cr.execute(sql, where_clause_params)
+        result = {r[0]: r[1] for r in self.env.cr.fetchall()}
+=======
+        order_string = self.env.cr.mogrify(sql_order).decode()
+        from_clause, where_clause, where_clause_params = query.get_sql()
+        sql = """
+            SELECT aml.id, aml.cumulated_balance
+            FROM (
+                SELECT
+                    account_move_line.id,
+                    SUM(account_move_line.balance) OVER (
+                        ORDER BY %(order_by)s
+                        ROWS BETWEEN UNBOUNDED PRECEDING AND CURRENT ROW
+                    ) AS cumulated_balance
+                FROM %(from)s
+                WHERE %(where)s
+            ) aml
+            WHERE aml.id = ANY(%%s)
+        """ % {
+            'from': from_clause,
+            'where': where_clause or 'TRUE',
+            'order_by': order_string,
+        }
+        self.env.cr.execute(sql, where_clause_params + [self.ids])
+        result = {r[0]: r[1] for r in self.env.cr.fetchall()}
+>>>>>>> b88ac389141441e90fe2d698d34fe9bb555db06e
         for record in self:
             record.cumulated_balance = result[record.id]
 
