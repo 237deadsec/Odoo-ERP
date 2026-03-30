@@ -203,15 +203,16 @@ patch(SaleOrderLineListRenderer.prototype, {
                 // 1. All records under the moved section.
                 // 2. All records between the new and old positions.
                 for (let i = currentIndex; i > targetIndex; i--) {
-                    if (!this.props.list.records[i].data.display_type) {
+                    const currentRecord = this.props.list.records[i];
+                    if (!currentRecord.data.display_type && !currentRecord.canBeAbandoned) {
                         optionalStateMap.set(
-                            this.props.list.records[i].id,
-                            this.shouldCollapse(this.props.list.records[i], 'is_optional')
+                            currentRecord.id,
+                            this.shouldCollapse(currentRecord, 'is_optional')
                         );
                     }
                 }
                 for (const sectionRecord of getSectionRecords(this.props.list, record)) {
-                    if (!sectionRecord.data.display_type) {
+                    if (!sectionRecord.data.display_type && !sectionRecord.canBeAbandoned) {
                         optionalStateMap.set(sectionRecord.id, this.shouldCollapse(sectionRecord, 'is_optional'));
                     }
                 }
@@ -220,11 +221,13 @@ patch(SaleOrderLineListRenderer.prototype, {
                 // 1. All records under sections between the old and new positions.
                 // 2. All records between the old and new positions (skipping overlaps).
                 for (let i = currentIndex; i <= targetIndex; i++) {
-                    if (this.isSection(this.props.list.records[i])) {
-                        for (const sectionRecord of getSectionRecords(this.props.list, this.props.list.records[i])) {
+                    const currentRecord = this.props.list.records[i];
+                    if (this.isSection(currentRecord)) {
+                        for (const sectionRecord of getSectionRecords(this.props.list, currentRecord)) {
                             if (
                                 !optionalStateMap.has(sectionRecord.id)
                                 && !sectionRecord.data.display_type
+                                && !sectionRecord.canBeAbandoned
                             ) {
                                 optionalStateMap.set(
                                     sectionRecord.id,
@@ -236,12 +239,13 @@ patch(SaleOrderLineListRenderer.prototype, {
 
                     // we must skip overlapping records
                     if (
-                        !optionalStateMap.has(this.props.list.records[i].id)
-                        && !this.props.list.records[i].data.display_type
+                        !optionalStateMap.has(currentRecord.id)
+                        && !currentRecord.data.display_type
+                        && !currentRecord.canBeAbandoned
                     ) {
                         optionalStateMap.set(
-                            this.props.list.records[i].id,
-                            this.shouldCollapse(this.props.list.records[i], 'is_optional')
+                            currentRecord.id,
+                            this.shouldCollapse(currentRecord, 'is_optional')
                         );
                     }
                 }
