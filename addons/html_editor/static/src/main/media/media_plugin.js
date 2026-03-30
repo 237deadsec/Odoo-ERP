@@ -52,7 +52,7 @@ export class MediaPlugin extends Plugin {
             {
                 id: "replaceImage",
                 description: _t("Replace media"),
-                icon: "fa-exchange",
+                icon: "fa-file-image-o",
                 run: this.replaceImage.bind(this),
                 isAvailable: isHtmlContentSupported,
             },
@@ -72,11 +72,11 @@ export class MediaPlugin extends Plugin {
         ],
         toolbar_groups: withSequence(31, { id: "replace_image", namespaces: ["image"] }),
         toolbar_items: [
-            {
+            withSequence(40, {
                 id: "replace_image",
                 groupId: "replace_image",
                 commandId: "replaceImage",
-            },
+            }),
         ],
         powerbox_categories: withSequence(40, { id: "media", name: _t("Media") }),
         ...(this.config.allowImage && {
