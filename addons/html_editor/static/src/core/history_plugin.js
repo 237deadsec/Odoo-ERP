@@ -54,6 +54,7 @@ import { EditorCommit } from "../utils/commit";
  * @typedef { (() => void)[] } on_current_history_data_reset_handlers
  *
  * @typedef {((commit: EditorCommit) => boolean | undefined)[]} is_commit_reversible_predicates
+ * @typedef {((commit: EditorCommit) => boolean | undefined)[]} has_commit_changes_predicates
  *
  * @typedef { ((data: EditorCommitData) => EditorCommitData | undefined)[] } pending_commit_data_processors
  * @typedef {((data: EditorCommitData) => EditorCommitData | undefined)[]} snapshot_commit_data_processors
@@ -186,8 +187,12 @@ export class HistoryPlugin extends Plugin {
                 previousCommitId: this.commits.at(-1)?.id,
             }),
         });
-        this.writeCommit(commit);
-        return commit;
+        if (this.checkPredicates("has_commit_changes_predicates", commit) ?? false) {
+            this.writeCommit(commit);
+            return commit;
+        } else {
+            return false;
+        }
     }
 
     /**
@@ -205,8 +210,8 @@ export class HistoryPlugin extends Plugin {
             const commitData = this.processThrough(
                 "revision_commit_data_processors",
                 {
-                    batchable: revertedCommit.batchable,
-                    commitTimestamp: revertedCommit.commitTimestamp,
+                    batchable: revertedCommit.data.batchable,
+                    commitTimestamp: revertedCommit.data.commitTimestamp,
                 },
                 revertedCommit
             );
@@ -232,8 +237,8 @@ export class HistoryPlugin extends Plugin {
             const commitData = this.processThrough(
                 "revision_commit_data_processors",
                 {
-                    batchable: revertedCommit.batchable,
-                    commitTimestamp: revertedCommit.commitTimestamp,
+                    batchable: revertedCommit.data.batchable,
+                    commitTimestamp: revertedCommit.data.commitTimestamp,
                 },
                 revertedCommit
             );
@@ -284,13 +289,12 @@ export class HistoryPlugin extends Plugin {
     reset(content) {
         this.clean();
         // Commit without passing through `writeCommit` so as to avoid
-        // triggering `on_history_written_handlers`.
+        // triggering `on_history_written_handlers` and `onChange`.
         // TODO AGE: see if we can improve that.
         const snapshot = this.createSnapshotCommit();
         snapshot.commitTimestamp = Date.now();
         this.commits.push(snapshot);
         this.resetCurrentData();
-        this.config.onChange?.({ isPreviewing: this.isPreviewing });
         this.trigger("on_history_reset_handlers", content);
     }
 
@@ -305,7 +309,7 @@ export class HistoryPlugin extends Plugin {
     writeCommit(commit) {
         // Set the timestamp of the commit or keep the timestamp of the commit
         // it reverts:
-        commit.commitTimestamp = commit.commitTimestamp ?? Date.now();
+        commit.data.commitTimestamp = commit.data.commitTimestamp ?? Date.now();
         // @todo @phoenix should we allow to pause the making of a commit?
         // if (!this.commitsActive) {
         //     return;
@@ -592,13 +596,13 @@ export class HistoryPlugin extends Plugin {
                 // The operation should be similar to the 'commit' (normalize
                 // etc...) hence the call to 'commit' (but we need to remove it
                 // for the collaboration).
-                this.commit();
+                this.write();
             },
             commit: (...args) => {
                 revertOperation();
                 this.isPreviewing = false;
                 operation(...args);
-                this.commit();
+                this.write();
             },
             revert: () => {
                 revertOperation();
@@ -644,7 +648,7 @@ export class HistoryPlugin extends Plugin {
                 // The operation should be similar to the 'commit' (normalize
                 // etc...) hence the call to 'commit' (but we need to remove it
                 // for the collaboration).
-                this.commit();
+                this.write();
             },
             commit: async (...args) => {
                 await revertOperation();
@@ -659,7 +663,7 @@ export class HistoryPlugin extends Plugin {
                 if (this.isDestroyed) {
                     return;
                 }
-                this.commit();
+                this.write();
             },
             revert: async () => {
                 await revertOperation();

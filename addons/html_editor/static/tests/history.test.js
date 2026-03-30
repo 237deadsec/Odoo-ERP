@@ -737,7 +737,7 @@ describe("custom mutation", () => {
         const restoreSavePoint = editor.shared.history.makeSavePoint();
         await insertText(editor, "a");
 
-        editor.shared.history.applyCustomMutation({
+        editor.shared.domMutation.applyCustomMutation({
             apply: () => {
                 expect.step("custom apply");
             },
@@ -919,8 +919,9 @@ describe("unobserved mutations", () => {
             test("should add class 'x' to match oldValue's state", async () => {
                 const { editor, plugins } = await setupEditor(`<p>test</p>`);
                 const domMutationPlugin = plugins.get("domMutation");
+                const domReferencePlugin = plugins.get("domReference");
                 const p = editor.editable.querySelector("p");
-                domMutationPlugin.nodeMap.set("testNodeId", p);
+                domReferencePlugin.set("testNodeId", p);
                 const mutations = [
                     {
                         type: "classList",
@@ -936,8 +937,9 @@ describe("unobserved mutations", () => {
             test("should not add class 'x' as state alread matches oldValue", async () => {
                 const { editor, plugins } = await setupEditor(`<p>test</p>`);
                 const domMutationPlugin = plugins.get("domMutation");
+                const domReferencePlugin = plugins.get("domReference");
                 const p = editor.editable.querySelector("p");
-                domMutationPlugin.nodeMap.set("testNodeId", p);
+                domReferencePlugin.set("testNodeId", p);
                 const mutations = [
                     {
                         type: "classList",
@@ -953,8 +955,9 @@ describe("unobserved mutations", () => {
             test("should not add class 'x' as state alread matches first mutation's oldValue", async () => {
                 const { editor, plugins } = await setupEditor(`<p>test</p>`);
                 const domMutationPlugin = plugins.get("domMutation");
+                const domReferencePlugin = plugins.get("domReference");
                 const p = editor.editable.querySelector("p");
-                domMutationPlugin.nodeMap.set("testNodeId", p);
+                domReferencePlugin.set("testNodeId", p);
                 const mutations = [
                     {
                         type: "classList",
@@ -1193,8 +1196,9 @@ describe("serialization", () => {
         await microTick();
 
         const domMutationPlugin = plugins.get("domMutation");
+        const domReferencePlugin = plugins.get("domReference");
         const mutations = domMutationPlugin.mutations;
-        const idToNode = (id) => domMutationPlugin.nodeMap.getNode(id);
+        const idToNode = (id) => domReferencePlugin.getNodeById(id);
 
         expect(mutations.length).toBe(5);
 

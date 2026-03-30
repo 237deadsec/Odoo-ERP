@@ -198,15 +198,11 @@ export class DomMutationPlugin extends Plugin {
         on_will_redo_handlers: this.discard.bind(this),
         revision_commit_data_processors: (data) => {
             this.flush(true);
-            if (this.mutations.length !== 0) {
-                return { ...data, mutations: [...this.mutations] };
-            }
+            return { ...data, mutations: [...this.mutations] };
         },
         restoration_commit_data_processors: (data) => {
             this.flush(true);
-            if (this.mutations.length !== 0) {
-                return { ...data, mutations: [...this.mutations] };
-            }
+            return { ...data, mutations: [...this.mutations] };
         },
         on_commit_restored_handlers: () => {
             // Process and stage mutations so that the attribute comparison for
@@ -252,6 +248,11 @@ export class DomMutationPlugin extends Plugin {
             this.processAndStageMutations();
             this.dispatchContentUpdated();
         }),
+        has_commit_changes_predicates: (commit) => {
+            if ("mutations" in commit.data) {
+                return !!commit.data.mutations.length;
+            }
+        },
     };
 
     setup() {
@@ -295,8 +296,8 @@ export class DomMutationPlugin extends Plugin {
 
     unstash(index = -1) {
         if (this.currentStash.length > index) {
-            const changes = this.currentStash.splice(index, 1)[0];
-            this.applyMutations(changes.mutations);
+            const mutations = this.currentStash.splice(index, 1)[0];
+            this.applyMutations(mutations);
             // TODO AGE: this condition is theoretically insufficient because
             // the observer could also be disconnected. I guess best would be to
             // reactivate it before calling `applyMutation` and disable it
@@ -304,7 +305,7 @@ export class DomMutationPlugin extends Plugin {
             // `disableObserver`/`withObserverOff`.
             if (this.isObserverDisabled) {
                 // Make sure the unstashed mutations are recorded.
-                this.stage(changes.mutations);
+                this.stage(mutations);
             }
             // TODO AGE: shouldn't this also apply other changes?
         }

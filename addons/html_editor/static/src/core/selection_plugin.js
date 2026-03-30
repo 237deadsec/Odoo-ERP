@@ -27,6 +27,7 @@ import {
 } from "../utils/selection";
 import { closestScrollableY } from "@web/core/utils/scrolling";
 import { weakMemoize } from "@html_editor/utils/functions";
+import { withSequence } from "@html_editor/utils/resource";
 
 /**
  * @typedef { Object } EditorSelection
@@ -243,7 +244,12 @@ export class SelectionPlugin extends Plugin {
         on_preview_handlers: () => {
             this.stageSelection();
         },
-        on_revert_commit_handlers: (commit) => {
+        // TODO AGE: maybe we should use Infinity here. It might be important to
+        // be last. Note: it at the very least must be done after `DomMutation`,
+        // but `Selection` is loaded before `DomMutation` due to their
+        // dependencies. We could also put a sequence of 0 on `DomMutation`'s
+        // handler, but I think this it's more relevant here.
+        on_revert_commit_handlers: withSequence(15, (commit) => {
             if ("activeElementId" in commit.data) {
                 this.setSerializedFocus(commit.data.activeElementId);
             }
@@ -254,7 +260,7 @@ export class SelectionPlugin extends Plugin {
             if ("selectionAfter" in commit.data) {
                 this.currentData.selection = commit.data.selectionAfter;
             }
-        },
+        }),
         on_savepoint_restored_handlers: (savePoint, lastRevertedChanges) => {
             if (lastRevertedChanges) {
                 // TODO ABD TODO @phoenix: review selections, this selection could
@@ -297,10 +303,10 @@ export class SelectionPlugin extends Plugin {
             },
             selectionAfter: null,
         }),
-        pending_commit_data_processors: (data) => ({
-            ...data,
-            ...this.currentData,
-        }),
+        // TODO AGE: Same remark as for `on_revert_commit_handlers`
+        revision_commit_data_processors: withSequence(15, this.processCommitData.bind(this)),
+        restoration_commit_data_processors: withSequence(15, this.processCommitData.bind(this)),
+        pending_commit_data_processors: withSequence(15, this.processCommitData.bind(this)),
     };
 
     setup() {
@@ -376,6 +382,12 @@ export class SelectionPlugin extends Plugin {
             /** @type { SerializedSelection | null } */
             selectionAfter: null,
         };
+    }
+    processCommitData(data) {
+        // Make sure the selection after is always present.
+        this.currentData.selectionAfter =
+            this.currentData.selectionAfter ?? this.serializeEditableSelection();
+        return { ...data, ...this.currentData };
     }
 
     editableDocumentHasFocus() {
