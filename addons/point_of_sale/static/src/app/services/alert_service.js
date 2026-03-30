@@ -3,8 +3,9 @@ import { registry } from "@web/core/registry";
 
 class Alert extends Component {
     static template = xml`
-        <div t-attf-class="alert pos-navbar-height fixed-top p-1 rounded-0 alert-{{this.props.type}} fade show d-flex align-items-center justify-content-center" role="alert">
+        <div t-attf-class="alert pos-navbar-height fixed-top py-2 px-1 rounded-0 alert-{{this.props.type}} fade show d-flex align-items-center justify-content-center" role="alert">
             <strong class="flex-grow-1 text-center" t-out="this.props.message" />
+            <button t-if="this.props.closable" t-on-click="this.props.onClose" class="btn btn-lg position-absolute end-0"><i class="fa fa-close"/></button>
         </div>
     `;
     static props = {
@@ -14,9 +15,17 @@ class Alert extends Component {
             optional: true,
             validate: (type) => ["info", "warning", "danger", "success"].includes(type),
         },
+        onClose: {
+            type: Function,
+        },
+        closable: {
+            type: Boolean,
+            optional: true,
+        },
     };
     static defaultProps = {
         type: "info",
+        closable: false,
     };
 }
 
@@ -32,6 +41,10 @@ export const alertService = {
                 {
                     message,
                     ...options,
+                    onClose: () => {
+                        dismiss?.();
+                        options.onClose?.();
+                    },
                 },
                 overlayOptions
             );
