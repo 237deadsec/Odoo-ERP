@@ -94,6 +94,7 @@ class Binary(http.Controller):
         assets_params = assets_params or {}
         assert isinstance(assets_params, dict)
         debug_assets = unique == 'debug'
+        stream = None
         if unique in ('any', '%'):
             unique = ANY_UNIQUE
         attachment = None
@@ -138,15 +139,18 @@ class Binary(http.Controller):
                     if not debug_assets and unique != ANY_UNIQUE and unique != bundle.get_version(asset_type):
                         return request.redirect(bundle.get_link(asset_type))
                     if css and bundle.stylesheets:
-                        attachment = env['ir.attachment'].sudo().browse(bundle.css().id)
+                        attachment = bundle.css()
                     elif js and bundle.javascripts:
-                        attachment = env['ir.attachment'].sudo().browse(bundle.js().id)
+                        attachment = bundle.js()
+                    if attachment:
+                        stream = rw_env['ir.binary']._get_stream_from(attachment, 'raw', filename)
                 except ValueError as e:
                     _logger.warning("Parsing asset bundle %s has failed: %s", filename, e)
                     raise request.not_found() from e
         if not attachment:
             raise request.not_found()
-        stream = env['ir.binary']._get_stream_from(attachment, 'raw', filename)
+        if stream is None:
+            stream = env['ir.binary']._get_stream_from(attachment, 'raw', filename)
         send_file_kwargs = {'as_attachment': False, 'content_security_policy': None}
         if unique and unique != 'debug':
             send_file_kwargs['immutable'] = True
