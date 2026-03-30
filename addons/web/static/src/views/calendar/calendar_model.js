@@ -729,6 +729,12 @@ export class CalendarModel extends Model {
         this.notify();
     }
     /**
+     * @private
+     */
+    _getScheduleEventContext() {
+        return {};
+    }
+    /**
      * @protected
      * @param {Number} eventId
      * @param {DateTime} rawRecord
@@ -738,10 +744,15 @@ export class CalendarModel extends Model {
             ? [date, date.plus({ hours: 1 })]
             : this.getAllDayDates(date);
         const { date_start, date_stop } = this.meta.fieldMapping;
-        await this.orm.write(this.meta.resModel, [eventId], {
-            [date_stop]: serializeDateTime(end),
-            [date_start]: serializeDateTime(start),
-        });
+        await this.orm.write(
+            this.meta.resModel,
+            [eventId],
+            {
+                [date_stop]: serializeDateTime(end),
+                [date_start]: serializeDateTime(start),
+            },
+            { context: this._getScheduleEventContext() }
+        );
         await this.load();
     }
     /**
@@ -1079,8 +1090,7 @@ export class CalendarModel extends Model {
             colorField &&
             (() => {
                 const sameRelatedModel = colorField.relation === field.relation;
-                const sameRelatedField =
-                    colorField.related === `${fieldName}.${colorFieldName}`;
+                const sameRelatedField = colorField.related === `${fieldName}.${colorFieldName}`;
                 const shouldHaveColor = sameRelatedModel || sameRelatedField;
                 const colorToUse = raw ? value : rawRecord[fieldMapping.color];
                 return shouldHaveColor ? colorToUse : null;
