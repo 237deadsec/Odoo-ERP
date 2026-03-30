@@ -21,12 +21,6 @@ from odoo.addons.website_sale.models.website import (
 class SaleOrder(models.Model):
     _inherit = "sale.order"
 
-    website_id = fields.Many2one(
-        help="Website through which this order was placed for eCommerce orders.",
-        comodel_name="website",
-        readonly=True,
-    )
-
     cart_recovery_email_sent = fields.Boolean(string="Cart recovery email already sent")
     shop_warning = fields.Char(string="Warning")
 

@@ -699,6 +699,7 @@ class Website(models.Model):
             self
             .env["sale.order"]
             .with_user(SUPERUSER_ID)
+            .with_context(from_website_sale=True)
             .with_company(self.company_id)
             .create(so_data)
         )

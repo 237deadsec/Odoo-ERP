@@ -10,6 +10,7 @@
     "depends": [
         "website",
         "sale",
+        "website_sale_management",
         "website_payment",
         "website_mail",
         "portal_rating",
