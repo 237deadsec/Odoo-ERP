@@ -6,6 +6,11 @@ from werkzeug.exceptions import HTTPException
 from odoo.tools._vendor.useragents import UserAgent
 from odoo.tools.facade import Proxy, ProxyAttr, ProxyFunc
 
+from . import response
+
+UnsafeResponse = response.Response
+
+
 # Please import DEFAULT_MAX_CONTENT_LENGTH from odoo.http.requestlib
 DEFAULT_MAX_CONTENT_LENGTH = 128 * 1024 * 1024  # 128MiB
 
@@ -112,9 +117,6 @@ class ResponseStream(Proxy):
     tell = ProxyFunc(int)
 
 
-from .response import Response as UnsafeResponse  # noqa: E402
-
-
 class SafeResponse(Proxy):
     _wrapped__ = UnsafeResponse
 
@@ -212,3 +214,6 @@ def abort(status, *args, **kwargs):
 
 
 werkzeug.exceptions.abort = abort
+
+# Patch the response
+response.Response = SafeResponse
