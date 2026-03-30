@@ -140,7 +140,8 @@ export class FilterContentPlugin extends Plugin {
         if (!rect) {
             rect = this.getBoundingClientRect(nodeInfo.referenceNode);
         }
-        if (rect.width === 0 || rect.height === 0) {
+        // TODO EGGMAIL: investigate if some node should bypass this rule
+        if (rect && rect.height === 0) {
             return true;
         }
     }

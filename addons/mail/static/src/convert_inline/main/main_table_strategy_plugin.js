@@ -26,7 +26,10 @@ export class MainTableStrategyPlugin extends Plugin {
 
     provideLayoutStyleRules() {
         const r = this.layoutRulesByRef;
-        r.root.allow("background-color");
+        r.root.allow("background-color", {
+            when: ({ nodeInfo }) =>
+                nodeInfo.referenceNode.matches?.(".o_layout:not(.o_basic_theme)"),
+        });
     }
 
     provideWrapperStyleRules() {
