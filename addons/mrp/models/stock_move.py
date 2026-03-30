@@ -166,6 +166,8 @@ class StockMove(models.Model):
         moves_with_reference = self.env['stock.move']
         for move in self:
             if move.raw_material_production_id and move.raw_material_production_id.name:
+                if move.reference_ids:
+                    move.reference_ids[0].name = move.raw_material_production_id.name
                 move.reference = move.raw_material_production_id.name
                 moves_with_reference |= move
             if move.production_id and move.production_id.name:
